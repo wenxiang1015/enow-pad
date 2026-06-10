@@ -5,10 +5,22 @@ export interface MesLotDayLine {
   workDate?: string
   sailings?: string
   lineNo?: string
-  openJson?: string
-  closeJson?: string
-  firstJson?: string
-  inspectionJson?: string
   createBy?: string
   createTime?: string
+  wgNums?: number
+  gnNums?: number
+  requirements?: string
+  upperLimit?: number
+  lowerLimit?: number
+  gravity?: number
+  gzlType?: string
+  productName?: string
+  spec?: string
+  mb005?: string
+  customerName?: string
+  scheduleCode?: string
+  factory?: string
+  wipTime?: string
+  productNo?: string
+  customerNo?: string
 }

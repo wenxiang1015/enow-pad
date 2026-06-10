@@ -89,6 +89,12 @@
           }
         },
         {
+          "path": "mesLot/day/list",
+          "style": {
+            "navigationBarTitleText": "生产排班列表"
+          }
+        },
+        {
           "path": "mesLot/day/save",
           "style": {
             "navigationBarTitleText": "生产排班登记"

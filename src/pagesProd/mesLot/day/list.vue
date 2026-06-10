@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { Options } from '@/types/common/options'
 import type { TableData } from '@/types/common/tableData'
-import type { MesLot } from '@/types/production/mesLot'
 import type { MesLotDayLine } from '@/types/production/mesLotDayLine'
 import dayjs from 'dayjs'
 import http from '@/utils/request'
@@ -48,7 +47,7 @@ const getJsonConclution = (value?: string) => {
     return ''
   }
 }
-const navigateTo = (row: MesLot, type: string) => {
+const navigateTo = (row: MesLotDayLine, type: string) => {
   uni.navigateTo({
     url: '/pagesProd/mesLot/day/df',
     success: (res) => {
@@ -64,11 +63,11 @@ const navigateTo = (row: MesLot, type: string) => {
     },
   })
 }
-const navigateToInspection = (row: MesLot) => {
+const navigateToInspection = (row: MesLotDayLine) => {
   uni.navigateTo({
     url: '/pagesProd/mesLot/inspection/index',
     success: (res) => {
-      res.eventChannel.emit('init', row.lotNo)
+      res.eventChannel.emit('init', row.id)
     },
   })
 }
