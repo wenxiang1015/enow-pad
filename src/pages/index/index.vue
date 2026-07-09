@@ -110,10 +110,10 @@ function handleThemeColorSelect(option: any) {
             <text class="ali-icon ali-xiangmuguanli text-8" :style="{ color: currentThemeColor.primary }" />
           </view>
           <view class="mb-1 text-3.5 font-bold wot-text-text-main">
-            生产日排班
+            巡检记录
           </view>
           <view class="text-2.5 wot-text-text-auxiliary">
-            进入生产日排班
+            进入品质巡检
           </view>
         </view>
       </view>

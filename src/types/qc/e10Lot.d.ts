@@ -5,12 +5,12 @@ export interface E10Lot {
   wgNums?: number
   gnNums?: number
   opNo?: string
-  upperLimit?: number
-  lowerLimit?: number
-  gravity?: number
   gzlCount?: number
   gzlType?: string
+  qbCount?: number
   requirements?: string
   remark?: string
   itemArray?: string
+  customerId?: number
+  mb005?: string
 }

@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import type { ApiResult } from '@/types/common/apiResult'
 import type { Options } from '@/types/common/options'
+import type { MesLot } from '@/types/production/mesLot'
 import type { MesLotDayLine } from '@/types/production/mesLotDayLine'
 import type { ProductionTemplate } from '@/types/production/productionTemplate'
+import type { E10Lot } from '@/types/qc/e10Lot'
 import dayjs from 'dayjs'
 import { useGlobalLoading } from '@/composables/useGlobalLoading'
 import { useGlobalToast } from '@/composables/useGlobalToast'
@@ -28,7 +30,22 @@ class DfItemEntity {
   remark?: string
 }
 
+interface SimpleFileItem {
+  name: string
+  url: string
+}
+
 const showConclusionPicker = ref(false)
+const showFinalConclusionPicker = ref(false)
+const showBcpPicker = ref(false)
+const showEquipmentPicker = ref(false)
+const currentEquipmentGroup = ref<{ equipmentNo?: string }>({ equipmentNo: '' })
+const currentEquipmentNo = computed({
+  get: () => currentEquipmentGroup.value.equipmentNo ?? '',
+  set: (val: string | number) => {
+    currentEquipmentGroup.value.equipmentNo = String(val)
+  },
+})
 const radioFlag = ref(true)
 const loading = useGlobalLoading()
 const btnLoading = ref(false)
@@ -39,14 +56,33 @@ const form = reactive<any>({
   auditTime: '',
   conclusion: '',
   rejectReason: '',
+  md003: '',
+  md001: '',
+  unit: '',
+  upperLimit: '',
+  lowerLimit: '',
+  gravity: '',
+  boxUpperLimit: '',
+  boxCenterValue: '',
+  boxLowerLimit: '',
+  boxGrossWeight: '',
+  packQty: '',
+  containerBatchImgs: '',
+  boxBatchImgs: '',
+  finalConclusion: '',
+  remark: '',
+  type: 0,
 })
 const mesLotDayLine = reactive<MesLotDayLine>({})
 const itemArray = reactive<DfItemEntity[]>([])
+const jhlArray = reactive<any[]>([])
+const jhlGroup = reactive<any[]>([])
+const bcpArray = reactive<any[]>([])
+const equipmentList = reactive<any[]>([])
+const jhlTypeSegmentOptions = ['通标', '客标']
+const currentMaterialLot = reactive<E10Lot>({})
 const typeOptions = [
   { label: '开线', value: 'open' },
-  { label: '清洁', value: 'clean' },
-  { label: '消毒', value: 'disinfection' },
-  { label: '清洁消毒复核', value: 'rev' },
   { label: '首件', value: 'first' },
   { label: '清线', value: 'close' },
 ]
@@ -64,6 +100,61 @@ const currentRow = ref<DfItemEntity>(new DfItemEntity())
 const currentKey = ref<string>('value')
 const auditFlag = ref(false)
 const isAuditMode = computed(() => auditFlag.value)
+
+const bcpOptions = computed(() => {
+  return bcpArray.map(item => ({
+    label: item.mb002 ? `${item.md003} (${item.mb002})` : String(item.md003 ?? ''),
+    value: item.md003,
+  }))
+})
+
+const equipmentOptions = computed(() => {
+  return equipmentList.map(item => ({
+    label: item.name ? `${item.name}(${item.assetCode})` : String(item.assetCode ?? item.code ?? ''),
+    value: item.assetCode ?? item.code,
+  }))
+})
+
+const getJhlGroupEquipmentDisplay = (equipmentNo?: string) => {
+  if (!equipmentNo)
+    return '请选择设备'
+  return equipmentOptions.value.find(item => item.value === equipmentNo)?.label ?? equipmentNo
+}
+
+const applyBcpSelection = (md003: string | number | undefined) => {
+  if (!md003) {
+    form.md001 = ''
+    form.unit = ''
+    form.upperLimit = ''
+    form.lowerLimit = ''
+    form.gravity = ''
+    return
+  }
+  const item = bcpArray.find(row => row.md003 === md003)
+  if (!item) {
+    form.md001 = ''
+    form.unit = ''
+    form.upperLimit = ''
+    form.lowerLimit = ''
+    form.gravity = ''
+    return
+  }
+  form.md001 = item.md001
+  form.unit = item.unit
+  form.upperLimit = item.upperLimit
+  form.lowerLimit = item.lowerLimit
+  form.gravity = item.gravity
+}
+
+const tryAutoSelectBcp = () => {
+  if (bcpArray.length !== 1 || form.md003)
+    return
+  const md003 = bcpArray[0]?.md003
+  if (!md003)
+    return
+  form.md003 = md003
+  applyBcpSelection(md003)
+}
 
 const currentTypeLabel = computed(() => {
   return typeOptions.find(item => item.value === currentType.value)?.label ?? '生产过程控制'
@@ -87,18 +178,306 @@ const selectOptions = (row: Record<string, any>, options: Options[] = conclusion
   }
   showConclusionPicker.value = true
 }
-type MesLotDayLineJsonKey = 'openJson' | 'cleanJson' | 'disinfectionJson' | 'revJson' | 'firstJson' | 'closeJson'
+type MesLotDayLineJsonKey = 'openJson' | 'firstJson' | 'closeJson'
 
 const getMesLotDayLineJsonKey = (type: string): MesLotDayLineJsonKey => {
   const keyMap: Record<string, MesLotDayLineJsonKey> = {
     open: 'openJson',
-    clean: 'cleanJson',
-    disinfection: 'disinfectionJson',
-    rev: 'revJson',
     first: 'firstJson',
     close: 'closeJson',
   }
   return keyMap[type] ?? 'openJson'
+}
+
+const parseImageUrls = (value?: string): SimpleFileItem[] => {
+  if (!value?.trim())
+    return []
+  let urls: string[] = []
+  if (value.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(value)
+      if (Array.isArray(parsed)) {
+        urls = parsed.map(item => (typeof item === 'string' ? item : String(item?.url || ''))).filter(Boolean)
+      }
+    }
+    catch {
+      urls = value.split(',').map(item => item.trim()).filter(Boolean)
+    }
+  }
+  else {
+    urls = value.split(',').map(item => item.trim()).filter(Boolean)
+  }
+  return urls.map((url, index) => ({
+    name: url.split('/').pop() || `image_${index}`,
+    url,
+  }))
+}
+
+const containerBatchImgsList = computed({
+  get: () => parseImageUrls(form.containerBatchImgs),
+  set: (val: SimpleFileItem[]) => {
+    form.containerBatchImgs = val.map(item => item.url).filter(Boolean).join(',')
+  },
+})
+
+const boxBatchImgsList = computed({
+  get: () => parseImageUrls(form.boxBatchImgs),
+  set: (val: SimpleFileItem[]) => {
+    form.boxBatchImgs = val.map(item => item.url).filter(Boolean).join(',')
+  },
+})
+
+const resetFirstFormExtra = () => {
+  form.md003 = ''
+  form.md001 = ''
+  form.unit = ''
+  form.upperLimit = ''
+  form.lowerLimit = ''
+  form.gravity = ''
+  form.boxUpperLimit = ''
+  form.boxCenterValue = ''
+  form.boxLowerLimit = ''
+  form.boxGrossWeight = ''
+  form.packQty = ''
+  form.containerBatchImgs = ''
+  form.boxBatchImgs = ''
+  form.finalConclusion = ''
+  form.remark = ''
+  form.type = 0
+}
+
+const loadFirstFormExtra = (json: any) => {
+  form.md003 = json.md003 ?? ''
+  form.md001 = json.md001 ?? ''
+  form.unit = json.unit ?? ''
+  form.upperLimit = json.upperLimit ?? ''
+  form.lowerLimit = json.lowerLimit ?? ''
+  form.gravity = json.gravity ?? ''
+  form.boxUpperLimit = json.boxUpperLimit ?? ''
+  form.boxCenterValue = json.boxCenterValue ?? ''
+  form.boxLowerLimit = json.boxLowerLimit ?? ''
+  form.boxGrossWeight = json.boxGrossWeight ?? ''
+  form.packQty = json.packQty ?? ''
+  form.containerBatchImgs = json.containerBatchImgs || ''
+  form.boxBatchImgs = json.boxBatchImgs || ''
+  form.finalConclusion = json.finalConclusion || ''
+  form.remark = json.remark || ''
+  form.type = json.type ?? 0
+}
+
+const computeGzlRow = (row: any) => {
+  const values = Object.keys(row)
+    .filter(key => key.startsWith('c_'))
+    .map(key => row[key])
+    .filter(value => value !== '' && value !== null && value !== undefined)
+    .map(value => Number(value))
+    .filter(value => !Number.isNaN(value))
+
+  if (!values.length) {
+    row.max = undefined
+    row.min = undefined
+    row.avg = undefined
+    return
+  }
+
+  row.max = Math.max(...values)
+  row.min = Math.min(...values)
+  row.avg = Number((values.reduce((sum, current) => sum + current, 0) / values.length).toFixed(2))
+}
+
+const createJhlGroupDataRow = (index: number) => {
+  const count = Number(currentMaterialLot.gzlCount || 0)
+  const row: any = { label: `${index}#` }
+  for (let i = 0; i < count; i++) {
+    row[`c_${i}`] = undefined
+  }
+  return row
+}
+
+const createJhlGroupItem = () => ({
+  equipmentNo: '',
+  jhlArray: [createJhlGroupDataRow(1)],
+})
+
+const renumberJhlGroupRows = (group: any) => {
+  group.jhlArray.forEach((row: any, index: number) => {
+    row.label = `${index + 1}#`
+  })
+}
+
+const addJhlGroup = () => {
+  jhlGroup.push(createJhlGroupItem())
+}
+
+const jhlTypeSegment = computed({
+  get: () => (Number(form.type) === 1 ? '客标' : '通标'),
+  set: (val: string) => {
+    form.type = val === '客标' ? 1 : 0
+    if (form.type === 1 && !jhlGroup.length)
+      addJhlGroup()
+  },
+})
+
+const removeJhlGroup = (index: number) => {
+  jhlGroup.splice(index, 1)
+}
+
+const addJhlGroupDataRow = (groupIndex: number) => {
+  const group = jhlGroup[groupIndex]
+  if (!group)
+    return
+  group.jhlArray.push(createJhlGroupDataRow(group.jhlArray.length + 1))
+}
+
+const removeJhlGroupDataRow = (groupIndex: number, rowIndex: number) => {
+  const group = jhlGroup[groupIndex]
+  if (!group?.jhlArray?.length)
+    return
+  group.jhlArray.splice(rowIndex, 1)
+  renumberJhlGroupRows(group)
+}
+
+const handleJhlGroupInput = (row: any, colIndex: number) => {
+  const key = `c_${colIndex}`
+  const num = Number(row[key])
+  if (Number.isNaN(num)) {
+    row[key] = undefined
+  }
+  else {
+    row[key] = Number(num.toFixed(2))
+  }
+}
+
+const restoreJhlGroup = (array: any[]) => {
+  jhlGroup.length = 0
+  const count = Number(currentMaterialLot.gzlCount || 0)
+  for (const item of array) {
+    const group: any = {
+      equipmentNo: item.equipmentNo ?? '',
+      jhlArray: [],
+    }
+    const sourceRows = item.jhlArray?.length ? item.jhlArray : [{}]
+    sourceRows.forEach((sourceRow: any, index: number) => {
+      const row: any = { label: sourceRow.label ?? `${index + 1}#` }
+      for (let i = 0; i < count; i++) {
+        const key = `c_${i}`
+        const val = sourceRow[key]
+        row[key] = val !== undefined && val !== null ? val : undefined
+      }
+      group.jhlArray.push(row)
+    })
+    if (!group.jhlArray.length)
+      group.jhlArray.push(createJhlGroupDataRow(1))
+    jhlGroup.push(group)
+  }
+}
+
+const openJhlGroupEquipmentPicker = (groupIndex: number) => {
+  if (isAuditMode.value)
+    return
+  currentEquipmentGroup.value = jhlGroup[groupIndex]
+  showEquipmentPicker.value = true
+}
+
+const loadEquipmentList = async () => {
+  const list: any[] = await http.get('/production/equipment/all')
+  equipmentList.length = 0
+  if (list?.length)
+    equipmentList.push(...list)
+}
+
+const computeGzlColumn = (colIndex: number) => {
+  const bwRow = jhlArray.find(i => i.value === 'bw')
+  const gwRow = jhlArray.find(i => i.value === 'gw')
+  const nwRow = jhlArray.find(i => i.value === 'nw')
+  const vRow = jhlArray.find(i => i.value === 'v')
+  const key = `c_${colIndex}`
+
+  const bw = Number(bwRow?.[key])
+  const gw = Number(gwRow?.[key])
+
+  let computedNw: number | undefined
+  if (!Number.isNaN(bw) && !Number.isNaN(gw))
+    computedNw = Number((gw - bw).toFixed(2))
+
+  if (nwRow)
+    nwRow[key] = computedNw
+
+  const gravity = Number(form.gravity)
+  if (vRow) {
+    if (computedNw !== undefined && !Number.isNaN(gravity) && gravity !== 0)
+      vRow[key] = Number((computedNw / gravity).toFixed(2))
+    else
+      vRow[key] = undefined
+  }
+
+  for (const row of jhlArray)
+    computeGzlRow(row)
+}
+
+const handleGzlInput = (row: any, colIndex: number) => {
+  const key = `c_${colIndex}`
+  const num = Number(row[key])
+  if (Number.isNaN(num)) {
+    row[key] = undefined
+  }
+  else {
+    row[key] = Number(num.toFixed(2))
+  }
+  computeGzlColumn(colIndex)
+}
+
+const buildJhlArray = () => {
+  const gzlTypeArray = [
+    { label: '毛重', value: 'gw' },
+    { label: '瓶重', value: 'bw' },
+    { label: '净重', value: 'nw' },
+    { label: '体积', value: 'v' },
+  ]
+  jhlArray.length = 0
+  const count = Number(currentMaterialLot.gzlCount || 0)
+  for (const item of gzlTypeArray) {
+    const o: any = {
+      label: item.label,
+      value: item.value,
+      min: undefined,
+      max: undefined,
+      avg: undefined,
+    }
+    for (let i = 0; i < count; i++) {
+      o[`c_${i}`] = undefined
+    }
+    jhlArray.push(o)
+  }
+}
+
+const restoreJhlArray = (array: any[]) => {
+  jhlArray.length = 0
+  jhlArray.push(...array.map(item => ({ ...item })))
+}
+
+const initMesLot = async () => {
+  if (!mesLotDayLine.lotNo)
+    return
+
+  const mesLotRes: ApiResult<MesLot> = await http.get(`/production/mesLot/getByLotNo/${mesLotDayLine.lotNo}`)
+  if (mesLotRes.code === 200 && mesLotRes.data) {
+    bcpArray.length = 0
+    if (mesLotRes.data.bcpArray)
+      bcpArray.push(...JSON.parse(mesLotRes.data.bcpArray))
+  }
+}
+
+const initMaterialLot = async () => {
+  if (!mesLotDayLine.lotNo)
+    return
+
+  const e10LotRes: ApiResult<E10Lot> = await http.get('/qc/e10Lot/getByParams', {
+    lotNo: mesLotDayLine.lotNo,
+    lotCode: mesLotDayLine.lotCode,
+  })
+  if (e10LotRes.code === 200 && e10LotRes.data)
+    Object.assign(currentMaterialLot, e10LotRes.data)
 }
 
 const init = async (obj: any) => {
@@ -106,6 +485,15 @@ const init = async (obj: any) => {
   currentType.value = obj.type
   uni.setNavigationBarTitle({ title: currentTypeLabel.value })
   loading.loading('加载中...')
+  if (currentType.value === 'first') {
+    resetFirstFormExtra()
+    jhlArray.length = 0
+    jhlGroup.length = 0
+    bcpArray.length = 0
+    Object.keys(currentMaterialLot).forEach(key => delete (currentMaterialLot as any)[key])
+  }
+  let savedJhlArray: any[] | null = null
+  let savedJhlGroup: any[] | null = null
   const res: ApiResult<MesLotDayLine> = await http.get(`/production/mesLotDayLine/${obj.id}`)
   if (res.code === 200 && res.data) {
     const data: MesLotDayLine = res.data
@@ -122,6 +510,13 @@ const init = async (obj: any) => {
       form.rejectReason = json.rejectReason || ''
       itemArray.length = 0
       itemArray.push(...json.array.map((item: any) => Object.assign(new DfItemEntity(), item)))
+      if (currentType.value === 'first') {
+        loadFirstFormExtra(json)
+        if (json.jhlArray?.length)
+          savedJhlArray = json.jhlArray
+        if (json.jhlGroup?.length)
+          savedJhlGroup = json.jhlGroup
+      }
     }
     else {
       const templateRes: ApiResult<ProductionTemplate> = await http.get(`/production/template/${obj.type}`)
@@ -130,6 +525,24 @@ const init = async (obj: any) => {
         const tempArray = JSON.parse(templateData.itemArray)
         itemArray.length = 0
         itemArray.push(...tempArray.map((item: any) => Object.assign(new DfItemEntity(), item)))
+      }
+    }
+    if (currentType.value === 'first') {
+      await initMaterialLot()
+      await initMesLot()
+      await loadEquipmentList()
+      tryAutoSelectBcp()
+      if (savedJhlArray?.length) {
+        restoreJhlArray(savedJhlArray)
+      }
+      else {
+        buildJhlArray()
+      }
+      if (savedJhlGroup?.length) {
+        restoreJhlGroup(savedJhlGroup)
+      }
+      else if (Number(form.type) === 1) {
+        addJhlGroup()
       }
     }
   }
@@ -142,6 +555,10 @@ const submit = async () => {
   jsonForm.opUser = authStore.user?.nickName ?? ''
   jsonForm.opTime = dayjs().format('YYYY-MM-DD HH:mm:ss')
   jsonForm.array = itemArray
+  if (currentType.value === 'first') {
+    jsonForm.jhlArray = jhlArray
+    jsonForm.jhlGroup = jhlGroup
+  }
 
   try {
     btnLoading.value = true
@@ -185,6 +602,10 @@ const audit = async (conclusion: string) => {
   jsonForm.opUser = jsonForm.opUser || authStore.user?.nickName || ''
   jsonForm.opTime = jsonForm.opTime || dayjs().format('YYYY-MM-DD HH:mm:ss')
   jsonForm.array = itemArray
+  if (currentType.value === 'first') {
+    jsonForm.jhlArray = jhlArray
+    jsonForm.jhlGroup = jhlGroup
+  }
 
   try {
     btnLoading.value = true
@@ -235,6 +656,25 @@ onUnload(() => {
     :type="radioFlag ? 'radio' : 'checkbox'"
     :columns="currentOptions"
   />
+  <wd-select-picker
+    v-model="form.finalConclusion"
+    v-model:visible="showFinalConclusionPicker"
+    type="radio"
+    :columns="hgOptions"
+  />
+  <wd-select-picker
+    v-model="form.md003"
+    v-model:visible="showBcpPicker"
+    type="radio"
+    :columns="bcpOptions"
+    @confirm="applyBcpSelection(form.md003)"
+  />
+  <wd-select-picker
+    v-model="currentEquipmentNo"
+    v-model:visible="showEquipmentPicker"
+    type="radio"
+    :columns="equipmentOptions"
+  />
   <view v-if="['open', 'close'].includes(currentType)">
     <wd-table :data="itemArray">
       <wd-table-column
@@ -271,117 +711,7 @@ onUnload(() => {
       </wd-table-column>
     </wd-table>
   </view>
-  <view v-else-if="['clean', 'disinfection'].includes(currentType)">
-    <wd-table :data="itemArray">
-      <wd-table-column
-        prop="label"
-        label="步骤"
-        align="center"
-        :width="120"
-      />
-      <wd-table-column
-        prop="value"
-        label="标准要求"
-        align="center"
-        :width="320"
-      >
-        <template #value="{ row }">
-          <text v-if="row.type === 0">
-            <wd-input v-model="row.value" :disabled="isAuditMode" />
-          </text>
-          <view
-            v-if="[1, 2].includes(row.type)"
-            :style="{ color: 'var(--wot-primary-5)' }"
-            @click="!isAuditMode && selectOptions(row, row.options, row.type)"
-          >
-            <text v-if="row.value && row.value.length">
-              <text v-if="CommonUtil.isArray(row.value)">
-                {{ row.value.join(',') }}
-              </text>
-              <text v-else>
-                {{ row.value }}
-              </text>
-            </text>
-            <text v-else :style="{ color: 'var(--wot-text-secondary)' }">
-              请选择
-            </text>
-          </view>
-        </template>
-      </wd-table-column>
-      <wd-table-column
-        prop="remark"
-        label="执行记录"
-        align="center"
-        :width="500"
-      >
-        <template #value="{ row }">
-          <wd-input v-model="row.remark" :disabled="isAuditMode">
-            <template #suffix>
-              <wd-button size="small" type="success" :disabled="isAuditMode" @click="row.remark = '已执行'">
-                已执行
-              </wd-button>
-            </template>
-          </wd-input>
-        </template>
-      </wd-table-column>
-    </wd-table>
-  </view>
-  <view v-else-if="['rev'].includes(currentType)">
-    <wd-table :data="itemArray">
-      <wd-table-column
-        prop="label"
-        label="检查项目"
-        align="center"
-        :width="120"
-      />
-      <wd-table-column
-        prop="value"
-        label="接受标准"
-        align="center"
-        :width="320"
-      >
-        <template #value="{ row }">
-          {{ row.standard }}
-          <text v-if="row.type === 0" />
-          <view
-            v-if="[1, 2].includes(row.type)"
-            :style="{ color: 'var(--wot-primary-5)' }"
-            @click="!isAuditMode && selectOptions(row, row.options, row.type)"
-          >
-            <text v-if="row.value && row.value.length">
-              <text v-if="CommonUtil.isArray(row.value)">
-                {{ row.value.join(',') }}
-              </text>
-              <text v-else>
-                {{ row.value }}
-              </text>
-            </text>
-            <text v-else :style="{ color: 'var(--wot-text-secondary)' }">
-              请选择
-            </text>
-          </view>
-        </template>
-      </wd-table-column>
-      <wd-table-column
-        prop="remark"
-        label="检查结果"
-        align="center"
-        :width="500"
-      >
-        <template #value="{ row }">
-          <view :style="{ cursor: isAuditMode ? 'default' : 'pointer' }" @click="!isAuditMode && selectOptions(row, hgOptions, 1, 'remark')">
-            <text v-if="row.remark" :style="{ color: row.remark === '合格' ? 'var(--wot-success-main)' : 'var(--wot-danger-main)' }">
-              {{ row.remark }}
-            </text>
-            <text v-else :style="{ color: 'var(--wot-text-secondary)' }">
-              请选择
-            </text>
-          </view>
-        </template>
-      </wd-table-column>
-    </wd-table>
-  </view>
-  <view v-else-if="['first'].includes(currentType)">
+  <template v-else-if="['first'].includes(currentType)">
     <wd-table :data="itemArray">
       <wd-table-column
         prop="label"
@@ -413,7 +743,218 @@ onUnload(() => {
         </template>
       </wd-table-column>
     </wd-table>
-  </view>
+
+    <view v-if="Number(currentMaterialLot.gzlCount || 0) > 0" class="jhl-section">
+      <view v-if="bcpOptions.length" class="jhl-bcp-row">
+        <text class="jhl-bcp-label">
+          半成品
+        </text>
+        <view
+          class="jhl-bcp-picker"
+          :class="{ 'page-mes-df__readonly': isAuditMode }"
+          @click="!isAuditMode && (showBcpPicker = true)"
+        >
+          <text>{{ getOptionsLabel(bcpOptions, form.md003) || '请选择' }}</text>
+        </view>
+      </view>
+      <view class="jhl-info-row">
+        <text class="jhl-info-item">
+          比重：{{ form.gravity ?? '-' }}
+        </text>
+        <text class="jhl-info-item">
+          上限：{{ form.upperLimit ?? '-' }}
+        </text>
+        <text class="jhl-info-item">
+          下限：{{ form.lowerLimit ?? '-' }}
+        </text>
+      </view>
+      <view class="jhl-type-row">
+        <wd-segmented
+          v-model:value="jhlTypeSegment"
+          :options="jhlTypeSegmentOptions"
+          :disabled="isAuditMode"
+        />
+      </view>
+      <wd-table v-if="Number(form.type) === 0" :data="jhlArray">
+        <wd-table-column
+          prop="label"
+          label="项目"
+          align="center"
+          :width="100"
+        />
+        <wd-table-column
+          v-for="i in Number(currentMaterialLot.gzlCount || 0)"
+          :key="`c_${i}`"
+          :prop="`c_${i - 1}`"
+          :label="`${i}次`"
+          align="center"
+          :width="120"
+        >
+          <template #value="{ row }">
+            <wd-input
+              v-if="['gw', 'bw'].includes(row.value)"
+              v-model="row[`c_${i - 1}`]"
+              type="number"
+              size="mini"
+              :disabled="isAuditMode"
+              @input="handleGzlInput(row, i - 1)"
+            />
+            <text v-else>
+              {{ row[`c_${i - 1}`] ?? '-' }}
+            </text>
+          </template>
+        </wd-table-column>
+        <wd-table-column
+          prop="max"
+          label="最大值"
+          align="center"
+          :width="100"
+        />
+        <wd-table-column
+          prop="min"
+          label="最小值"
+          align="center"
+          :width="100"
+        />
+        <wd-table-column
+          prop="avg"
+          label="平均值"
+          align="center"
+          :width="100"
+        />
+      </wd-table>
+
+      <view v-if="Number(form.type) === 1" class="jhl-group-wrap">
+        <view v-if="!isAuditMode" class="jhl-group-toolbar">
+          <wd-button size="small" @click="addJhlGroup">
+            新增设备
+          </wd-button>
+        </view>
+        <view
+          v-for="(group, gIndex) in jhlGroup"
+          :key="gIndex"
+          class="jhl-group-block"
+        >
+          <view class="jhl-group-header">
+            <view
+              class="jhl-group-equipment"
+              :class="{ 'page-mes-df__readonly': isAuditMode }"
+              @click="openJhlGroupEquipmentPicker(Number(gIndex))"
+            >
+              <text>{{ getJhlGroupEquipmentDisplay(group.equipmentNo) }}</text>
+            </view>
+            <wd-icon
+              v-if="!isAuditMode"
+              name="minus-circle"
+              color="var(--wot-error-main)"
+              @click="removeJhlGroup(Number(gIndex))"
+            />
+          </view>
+          <view v-if="!isAuditMode" class="jhl-group-row-add">
+            <wd-icon
+              name="plus-circle"
+              color="var(--wot-success-main)"
+              @click="addJhlGroupDataRow(Number(gIndex))"
+            />
+          </view>
+          <wd-table :data="group.jhlArray">
+            <wd-table-column
+              v-if="!isAuditMode"
+              prop="label"
+              label=""
+              align="center"
+              :width="60"
+            >
+              <template #value="{ index: rIndex }">
+                <wd-icon
+                  name="minus-circle"
+                  color="var(--wot-error-main)"
+                  @click="removeJhlGroupDataRow(Number(gIndex), Number(rIndex))"
+                />
+              </template>
+            </wd-table-column>
+            <wd-table-column
+              prop="label"
+              label="头"
+              align="center"
+              :width="80"
+            />
+            <wd-table-column
+              v-for="i in Number(currentMaterialLot.gzlCount || 0)"
+              :key="`${gIndex}_c_${i}`"
+              :prop="`c_${i - 1}`"
+              :label="`${i}次`"
+              align="center"
+              :width="120"
+            >
+              <template #value="{ row }">
+                <wd-input
+                  v-model="row[`c_${i - 1}`]"
+                  type="number"
+                  size="mini"
+                  :disabled="isAuditMode"
+                  @input="handleJhlGroupInput(row, i - 1)"
+                />
+              </template>
+            </wd-table-column>
+          </wd-table>
+        </view>
+      </view>
+    </view>
+
+    <view class="first-extra-section">
+      <wd-form :model="form" :title-width="180">
+        <view class="first-pack-section">
+          <wd-form-item title="整箱上限" prop="boxUpperLimit">
+            <wd-input v-model="form.boxUpperLimit" type="digit" :disabled="isAuditMode" />
+          </wd-form-item>
+          <wd-form-item title="整箱中心值" prop="boxCenterValue">
+            <wd-input v-model="form.boxCenterValue" type="digit" :disabled="isAuditMode" />
+          </wd-form-item>
+          <wd-form-item title="整箱下限" prop="boxLowerLimit">
+            <wd-input v-model="form.boxLowerLimit" type="digit" :disabled="isAuditMode" />
+          </wd-form-item>
+          <wd-form-item title="整箱毛重" prop="boxGrossWeight">
+            <wd-input v-model="form.boxGrossWeight" type="digit" :disabled="isAuditMode">
+              <template #right>
+                <text>kg</text>
+              </template>
+            </wd-input>
+          </wd-form-item>
+          <wd-form-item title="装箱数量" prop="packQty">
+            <wd-input v-model="form.packQty" type="number" :disabled="isAuditMode">
+              <template #right>
+                <text>pcs</text>
+              </template>
+            </wd-input>
+          </wd-form-item>
+        </view>
+        <wd-form-item title="容器批号信息" prop="containerBatchImgs">
+          <ImageUpload v-model="containerBatchImgsList" />
+        </wd-form-item>
+        <wd-form-item title="花盒批号信息" prop="boxBatchImgs">
+          <ImageUpload v-model="boxBatchImgsList" />
+        </wd-form-item>
+        <wd-form-item title="最终结论" prop="finalConclusion">
+          <view
+            :class="{ 'page-mes-df__readonly': isAuditMode }"
+            @click="!isAuditMode && (showFinalConclusionPicker = true)"
+          >
+            <text v-if="form.finalConclusion" :style="{ color: form.finalConclusion === '合格' ? 'var(--wot-success-main)' : 'var(--wot-danger-main)' }">
+              {{ form.finalConclusion }}
+            </text>
+            <text v-else :style="{ color: 'var(--wot-text-secondary)' }">
+              请选择
+            </text>
+          </view>
+        </wd-form-item>
+        <wd-form-item title="备注" prop="remark">
+          <wd-textarea v-model="form.remark" :disabled="isAuditMode" />
+        </wd-form-item>
+      </wd-form>
+    </view>
+  </template>
+
   <view v-if="isAuditMode && form.opTime" class="audit-info">
     <wd-cell title="制单人" :value="form.opUser || '-'" />
     <wd-cell title="制单时间" :value="form.opTime || '-'" />
@@ -466,5 +1007,115 @@ onUnload(() => {
   display: flex;
   flex-direction: column;
   gap: 16rpx;
+}
+
+.jhl-section {
+  margin-top: 24rpx;
+}
+
+.jhl-bcp-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 12rpx 16rpx;
+  margin-bottom: 16rpx;
+  border-radius: 12rpx;
+  background: var(--wot-bg-info-light, #eef3ff);
+  border: 1rpx solid var(--wot-border-info, #d8e3ff);
+}
+
+.jhl-bcp-label {
+  flex-shrink: 0;
+  width: 120rpx;
+  color: var(--wot-text-primary, #2f3a52);
+  font-size: 24rpx;
+  font-weight: 500;
+}
+
+.jhl-bcp-picker {
+  flex: 1;
+  color: var(--wot-text-primary, #2f3a52);
+  font-size: 24rpx;
+}
+
+.first-extra-section {
+  margin-top: 24rpx;
+  padding: 16rpx;
+  border-radius: 12rpx;
+  background: var(--wot-bg-card, #fff);
+  border: 1rpx solid var(--wot-border-light, #ebeef5);
+}
+
+.first-pack-section {
+  margin-bottom: 16rpx;
+  padding: 16rpx;
+  border-radius: 12rpx;
+  background: var(--wot-bg-info-light, #eef3ff);
+  border: 1rpx solid var(--wot-border-info, #d8e3ff);
+}
+
+.jhl-info-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+  padding: 12rpx 16rpx;
+  margin-bottom: 16rpx;
+  border-radius: 12rpx;
+  background: var(--wot-bg-info-light, #eef3ff);
+  border: 1rpx solid var(--wot-border-info, #d8e3ff);
+}
+
+.jhl-info-item {
+  color: var(--wot-text-primary, #2f3a52);
+  font-size: 24rpx;
+  line-height: 1.6;
+  font-weight: 500;
+}
+
+.jhl-type-row {
+  margin-bottom: 16rpx;
+}
+
+.jhl-group-wrap {
+  margin-top: 16rpx;
+}
+
+.jhl-group-toolbar {
+  margin-bottom: 16rpx;
+}
+
+.jhl-group-block {
+  margin-bottom: 24rpx;
+  padding: 16rpx;
+  border-radius: 12rpx;
+  background: var(--wot-bg-card, #fff);
+  border: 1rpx solid var(--wot-border-light, #ebeef5);
+}
+
+.jhl-group-header {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-bottom: 16rpx;
+}
+
+.jhl-group-equipment {
+  flex: 1;
+  min-height: 72rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 20rpx;
+  border: 1rpx solid var(--wot-border-light, #dcdfe6);
+  border-radius: 12rpx;
+  color: var(--wot-text-primary, #303133);
+  background: var(--wot-bg-card, #fff);
+  font-size: 28rpx;
+  font-weight: 500;
+}
+
+.jhl-group-row-add {
+  margin-bottom: 12rpx;
+  padding: 0 8rpx;
 }
 </style>

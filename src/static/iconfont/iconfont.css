@@ -1,0 +1,53 @@
+@font-face {
+  font-family: "ali-icon"; /* Project id 5180946 */
+  src: url("/static/iconfont/ali-icon.woff2") format("woff2"),
+       url("/static/iconfont/ali-icon.woff") format("woff"),
+       url("/static/iconfont/ali-icon.ttf") format("truetype");
+  font-display: block;
+}
+
+.ali-icon {
+  font-family: "ali-icon" !important;
+  font-size: 16px;
+  font-style: normal;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+[class^="ali-"]::before,
+[class*=" ali-"]::before {
+  display: inline-block;
+}
+
+.ali-chexiao::before {
+  content: "\e624";
+}
+
+.ali-tubiao_tijiao::before {
+  content: "\e63b";
+}
+
+.ali-shenhe::before {
+  content: "\e60d";
+}
+
+.ali-shenqing::before {
+  content: "\e6a3";
+}
+
+.ali-zhiliangxunjianxiang::before {
+  content: "\e638";
+}
+
+.ali-xiangmuguanli::before {
+  content: "\e600";
+}
+
+.ali-wodedaiban::before {
+  content: "\e636";
+}
+
+.ali-shengchanguocheng-shengchanzhihang-weixuan::before {
+  content: "\e745";
+}

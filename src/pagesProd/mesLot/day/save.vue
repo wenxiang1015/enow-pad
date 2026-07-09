@@ -27,7 +27,6 @@ const form = reactive<MesLotDayLine>({
   openJson: '',
   closeJson: '',
   firstJson: '',
-  inspectionJson: '',
 })
 const workDateText = computed(() => {
   if (!form.workDate)
@@ -53,7 +52,6 @@ const init = async (id: number) => {
       form.openJson = res.data.openJson || ''
       form.closeJson = res.data.closeJson || ''
       form.firstJson = res.data.firstJson || ''
-      form.inspectionJson = res.data.inspectionJson || ''
     }
   }
   finally {
@@ -88,7 +86,6 @@ const submit = async () => {
       openJson: form.openJson,
       closeJson: form.closeJson,
       firstJson: form.firstJson,
-      inspectionJson: form.inspectionJson,
     }
     const res: ApiResult<any> = form.id
       ? await http.put('/production/mesLotDayLine', payload)

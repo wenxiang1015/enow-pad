@@ -24,6 +24,7 @@ const toast = useGlobalToast()
 const loading = useGlobalLoading()
 const btnLoading = ref(false)
 const itemArray = reactive<any[]>([])
+const hasQbTest = computed(() => itemArray.some(item => item.label === '启泵测试'))
 const qbArray = reactive<any[]>([])// 启泵测试
 const jhlArray = reactive<any[]>([])// 净含量
 const form = reactive<CpInspection>({
@@ -31,10 +32,17 @@ const form = reactive<CpInspection>({
   dayId: undefined,
   lotNo: '',
   lotCode: '',
+  bcpCode: '',
   remark: '',
   wgConclusion: '合格',
   gnConclusion: '合格',
 })
+const hasDropTest = computed(() => itemArray.some(item => String(item.label ?? '').includes('单品跌落测试')))
+const DROP_TEST_REMARK_DEFAULT = '50公分跌倒一次，10pcs合格'
+const applyDropTestRemarkDefault = () => {
+  if (hasDropTest.value && !form.remark)
+    form.remark = DROP_TEST_REMARK_DEFAULT
+}
 const currentMesLot = reactive<MesLot>({})// 生产批
 const currentMaterialLot = reactive<E10Lot>({})// 物料批
 const currentCpStandard = reactive<CpStandard>({})
@@ -95,6 +103,43 @@ const conclusionOptions = [
 ]
 const currentRow = ref<any>({})// 列表行
 const currentDayId = ref<number>()// 当前页的生产日排班ID
+const bcpArray = reactive<any[]>([])// 生产批上的半成品灌装信息
+const currentBcp = reactive<any>({})// 当前选中的半成品
+const showBcpPicker = ref(false)
+
+const bcpOptions = computed(() => {
+  return bcpArray.map(item => ({
+    label: item.mb002 ? `${item.md003} (${item.mb002})` : String(item.md003 ?? ''),
+    value: item.md003,
+  }))
+})
+
+const applyBcpSelection = (bcpCode: string | number | undefined) => {
+  if (!bcpCode) {
+    Object.keys(currentBcp).forEach(key => delete currentBcp[key])
+    return
+  }
+  const item = bcpArray.find(row => row.md003 === bcpCode)
+  if (!item) {
+    Object.keys(currentBcp).forEach(key => delete currentBcp[key])
+    return
+  }
+  Object.assign(currentBcp, item)
+}
+
+const tryAutoSelectBcp = () => {
+  if (bcpArray.length !== 1 || form.bcpCode)
+    return
+  const md003 = bcpArray[0]?.md003
+  if (!md003)
+    return
+  form.bcpCode = md003
+  applyBcpSelection(md003)
+}
+
+watch(() => form.bcpCode, (val) => {
+  applyBcpSelection(val)
+})
 
 const showConclusion = (row: any) => {
   currentRow.value = row
@@ -160,19 +205,6 @@ const computeGzlRow = (row: any) => {
   row.min = Math.min(...values)
   row.avg = Number((values.reduce((sum, current) => sum + current, 0) / values.length).toFixed(2))
 }
-// const clampByLotLimit = (value: number) => {
-//   const upper = Number(currentMaterialLot.upperLimit)
-//   const lower = Number(currentMaterialLot.lowerLimit)
-
-//   if (Number.isNaN(value))
-//     return undefined
-
-//   if (!Number.isNaN(lower) && value < lower)
-//     return lower
-//   if (!Number.isNaN(upper) && value > upper)
-//     return upper
-//   return value
-// }
 const computeGzlColumn = (colIndex: number) => {
   const bwRow = jhlArray.find(i => i.value === 'bw')
   const gwRow = jhlArray.find(i => i.value === 'gw')
@@ -211,7 +243,7 @@ const computeGzlColumn = (colIndex: number) => {
   if (nwRow)
     nwRow[key] = computedNw
 
-  const gravity = Number(currentMaterialLot.gravity)
+  const gravity = Number(currentBcp.gravity)
   if (vRow) {
     if (computedNw !== undefined && !Number.isNaN(gravity) && gravity !== 0)
       vRow[key] = Number((computedNw / gravity).toFixed(2))
@@ -222,33 +254,8 @@ const computeGzlColumn = (colIndex: number) => {
   for (const row of jhlArray)
     computeGzlRow(row)
 }
-// 校验上下限(TODO 也是因为 wd-input 内部的组件交互性,这里的只有第一次显示成红色了,暂时不用了)
-// const checkGzlInputError = (row: any, colIndex: number) => {
-//   const key = `c_${colIndex}`
-//   const value = Number(row[key])
-//   const upper = Number(currentMaterialLot.upperLimit)
-//   const lower = Number(currentMaterialLot.lowerLimit)
 
-//   if (Number.isNaN(value))
-//     return false
-
-//   return (
-//     (!Number.isNaN(lower) && value < lower)
-//     || (!Number.isNaN(upper) && value > upper)
-//   )
-// }
 const handleGzlInput = (row: any, colIndex: number) => {
-  // 赋值取消,视图没有渲染, 但是row的值却被加上去了,导致合计有问题
-  // const key = `c_${colIndex}`
-  // const num = Number(row[key])
-  // if (Number.isNaN(num)) {
-  //   row[key] = undefined
-  // }
-  // else {
-  //   // TODO 因为 wd-input 内部的组件交互性,这里的赋值不起作用,暂时先不处理,目前用错误样式提示出来了
-  //   row[key] = clampByLotLimit(Number(num.toFixed(2)))
-  // }
-  // console.log(row[key])
   computeGzlColumn(colIndex)
 }
 const computeRow = (row: any, key: string) => {
@@ -355,26 +362,26 @@ const confirmLot = async (params: { lotNo: string, lotCode: string }) => {
     jhlArray.push(o)
   }
 
-  // 构建 启泵测试 和 跌落测试 的数组
-  const qbTypeArray = [
-    { label: '启泵测试', value: 'qb' },
-    { label: '单品跌落测试', value: 'dl' },
-  ]
+  // 构建启泵测试数组
   qbArray.length = 0
-  for (const item of qbTypeArray) {
-    const o = {
-      label: item.label,
-    }
+  if (itemArray.some(item => item.label === '启泵测试')) {
+    const qbRow: any = {}
     for (let i = 0; i < currentMaterialLot.qbCount; i++) {
-      o[`c_${i}`] = undefined
+      qbRow[`c_${i}`] = undefined
     }
-    qbArray.push(o)
+    qbArray.push(qbRow)
   }
+
+  applyDropTestRemarkDefault()
 }
 const initData = async (lotNo: string) => {
   const lotRes: ApiResult<MesLot> = await http.get(`/production/mesLot/getByLotNo/${lotNo}`)
   if (lotRes.code === 200 && lotRes.data) {
     Object.assign(currentMesLot, lotRes.data)
+    bcpArray.length = 0
+    if (currentMesLot.bcpArray) {
+      bcpArray.push(...JSON.parse(currentMesLot.bcpArray))
+    }
 
     const cpStandardRes: ApiResult<CpStandard> = await http.get(`/qc/cpStandard/${currentMesLot.productNo}`)
     if (cpStandardRes.code === 200 && cpStandardRes.data) {
@@ -418,19 +425,23 @@ const init = async (id: number) => {
           form.remark = data.remark || ''
 
           await initData(form.lotNo)
+          form.bcpCode = data.bcpCode || ''
           await confirmLot(form)
+          if (!form.bcpCode)
+            tryAutoSelectBcp()
           // 顺序不要动
           if (data.itemArray) {
             itemArray.length = 0
             itemArray.push(...JSON.parse(data?.itemArray))
           }
+          applyDropTestRemarkDefault()
 
           if (data.jhlArray) {
             jhlArray.length = 0
             jhlArray.push(...JSON.parse(data?.jhlArray))
           }
 
-          if (data.qbArray) {
+          if (data.qbArray && itemArray.some(item => item.label === '启泵测试')) {
             qbArray.length = 0
             qbArray.push(...JSON.parse(data?.qbArray))
           }
@@ -464,6 +475,7 @@ const initItem = async (dayId: number) => {
 
       await initData(data.lotNo)
       await confirmLot(data)
+      tryAutoSelectBcp()
     }
     loading.close()
   }
@@ -479,13 +491,15 @@ const submit = async () => {
         id: form.id,
         lotNo: form.lotNo,
         lotCode: form.lotCode,
+        bcpCode: form.bcpCode,
         remark: form.remark,
         wgConclusion: form.wgConclusion,
         gnConclusion: form.gnConclusion,
       }
 
       params.itemArray = JSON.stringify(itemArray)
-      params.qbArray = JSON.stringify(qbArray)
+      if (hasQbTest.value)
+        params.qbArray = JSON.stringify(qbArray)
       params.jhlArray = JSON.stringify(jhlArray)
       bzFhJson.array = bzFhArray
       params.bzFhJson = JSON.stringify(bzFhJson)
@@ -549,6 +563,12 @@ onUnload(() => {
       value-key="id"
       @confirm="confirmJcXmItem($event.value)"
     />
+    <wd-select-picker
+      v-model="form.bcpCode"
+      v-model:visible="showBcpPicker"
+      type="radio"
+      :columns="bcpOptions"
+    />
     <wd-navbar title="巡检登记" style="height: var(--wot-navbar-height);">
       <template #left>
         <wd-icon name="left" class="wd-navbar__arrow" @click="navigateBack" />
@@ -565,9 +585,14 @@ onUnload(() => {
       >
         {{ form.lotCode }}
       </wd-form-item>
-      <wd-form-item title="备注" prop="remark">
-        <wd-input v-model="form.remark" />
-      </wd-form-item>
+      <wd-form-item
+        v-if="bcpOptions.length"
+        title="半成品"
+        prop="bcpCode"
+        is-link
+        :value="getOptionsLabel(bcpOptions, form.bcpCode)"
+        @click="showBcpPicker = true"
+      />
     </wd-form>
 
     <wd-tabs v-model="currentTab">
@@ -644,6 +669,13 @@ onUnload(() => {
               {{ form[`${tab.key}Conclusion`] }}
             </text>
           </view>
+
+          <view v-if="tab.key === 'gn' && hasDropTest" class="drop-test-panel">
+            <text class="drop-test-panel__label">
+              单品跌落测试
+            </text>
+            <wd-input v-model="form.remark" />
+          </view>
         </wd-tab>
       </block>
       <wd-tab key="jhl" title="净含量">
@@ -652,13 +684,13 @@ onUnload(() => {
             净含量采集类型：{{ getOptionsLabel(gzlTypeOptions, currentMaterialLot.gzlType) || '-' }}
           </text>
           <text class="jhl-info-item">
-            比重：{{ currentMaterialLot.gravity ?? '-' }}
+            比重：{{ currentBcp.gravity ?? '-' }}
           </text>
           <text class="jhl-info-item">
-            上限: {{ currentMaterialLot.upperLimit ?? '-' }}
+            上限: {{ currentBcp.upperLimit ?? '-' }}
           </text>
           <text class="jhl-info-item">
-            下限：{{ currentMaterialLot.lowerLimit ?? '-' }}
+            下限：{{ currentBcp.lowerLimit ?? '-' }}
           </text>
         </view>
 
@@ -872,14 +904,8 @@ onUnload(() => {
           </wd-form-item>
         </wd-form>
       </wd-tab>
-      <wd-tab key="inspection" title="检测项目">
+      <wd-tab v-if="hasQbTest" key="inspection" title="启泵测试">
         <wd-table :data="qbArray">
-          <wd-table-column
-            prop="label"
-            label="检测项目"
-            align="center"
-            :width="130"
-          />
           <wd-table-column
             v-for="i in currentMaterialLot.qbCount"
             :key="`c_${i}`"
@@ -994,6 +1020,21 @@ onUnload(() => {
 
 .conclusion-panel__value--fail {
   color: var(--wot-color-danger, #f56c6c);
+}
+
+.drop-test-panel {
+  margin: 16rpx 0 8rpx;
+  padding: 16rpx 20rpx;
+  border-radius: 12rpx;
+  background: var(--wot-fill-color-light, #f5f7fa);
+  border: 1rpx solid var(--wot-border-color-lighter, #e4e7ed);
+}
+
+.drop-test-panel__label {
+  display: block;
+  margin-bottom: 12rpx;
+  font-size: 26rpx;
+  color: var(--wot-text-secondary, #606266);
 }
 
 .jhl-info-row {

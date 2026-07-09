@@ -3,4 +3,7 @@ export interface CpStandard {
   productCode?: string
   productName?: string
   levelOptions?: string
+  wgNums?: number
+  gnNums?: number
+  requirements?: string
 }

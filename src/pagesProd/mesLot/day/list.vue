@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import type { ApiResult } from '@/types/common/apiResult'
 import type { Options } from '@/types/common/options'
 import type { TableData } from '@/types/common/tableData'
 import type { MesLotDayLine } from '@/types/production/mesLotDayLine'
 import dayjs from 'dayjs'
+import { useGlobalToast } from '@/composables/useGlobalToast'
 import http from '@/utils/request'
 
 interface JsonValue {
@@ -16,6 +18,7 @@ definePage({
   },
 })
 
+const toast = useGlobalToast()
 const btnLoading = ref(false)
 const showSearch = ref(true)
 const currentLotNo = ref<string>()
@@ -93,7 +96,23 @@ const getList = async () => {
     btnLoading.value = false
   }
 }
-
+const cancelAudit = async (row: MesLotDayLine) => {
+  btnLoading.value = true
+  try {
+    const res: ApiResult<any> = await http.put('/production/mesLotDayLine/cancelAudit', { id: row.id })
+    if (res.code === 200) {
+      toast.success('撤销成功')
+      await getList()
+    }
+  }
+  catch (error) {
+    console.log(error)
+    btnLoading.value = false
+  }
+  finally {
+    btnLoading.value = false
+  }
+}
 const init = async (lotNo: string) => {
   currentLotNo.value = lotNo
   await getList()
@@ -241,14 +260,22 @@ onUnload(() => {
       align="center"
       width="100px"
     >
-      <template #value="{ row: item }">
-        <view v-if="['101', '102'].includes(item.mb005) && item.opNo" @click="navigateToInspection(item)">
-          <wd-icon v-if="item.inspectionJson" name="check" color="var(--wot-success-main)" />
+      <template #value="{ row }">
+        <view v-if="['101', '102'].includes(row.mb005) && row.opNo" @click="navigateToInspection(row)">
+          <wd-button
+            v-if="row.status === '1'"
+            size="mini"
+            variant="text"
+            :loading="btnLoading"
+            @click="cancelAudit(row)"
+          >
+            <text class="ali-icon ali-chexiao" />
+          </wd-button>
           <wd-icon v-else name="edit" color="var(--wot-text-secondary)" />
         </view>
       </template>
     </wd-table-column>
-    <wd-table-column prop="createBy" label="创建人" align="center" :width="120" />
+    <!-- <wd-table-column prop="createBy" label="创建人" align="center" :width="120" /> -->
     <wd-table-column prop="createTime" label="创建时间" align="center" :width="220" />
     <!-- <wd-table-column prop="id" label="操作" align="center" :width="220">
       <template #value="{ row }">

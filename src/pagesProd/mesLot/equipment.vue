@@ -1,13 +1,10 @@
 <script setup lang="ts">
 import type { ApiResult } from '@/types/common/apiResult'
 import type { MesLot } from '@/types/production/mesLot'
-import dayjs from 'dayjs'
 import { useGlobalToast } from '@/composables/useGlobalToast'
-import { useAuthStore } from '@/store/authStore'
 import http from '@/utils/request'
 
 const toast = useGlobalToast()
-const authStore = useAuthStore()
 
 definePage({
   name: 'mesLotEquipment',
@@ -18,10 +15,6 @@ definePage({
 
 const btnLoading = ref(false)
 const mesLot = reactive<MesLot>({})
-const form = reactive<any>({
-  opUser: '',
-  opTime: '',
-})
 const itemArray = reactive<any[]>([])
 const equipmentList = reactive<any[]>([])
 const currentRow = ref<any>({})
@@ -40,25 +33,26 @@ const init = async (id: number) => {
       Object.assign(mesLot, data)
 
       if (data.type === 'production') {
-        const res: any[] = await http.get('/production/equipment/all')
-        if (res && res.length > 0) {
+        const list: any[] = await http.get('/production/equipment/all')
+        if (list && list.length > 0) {
           equipmentList.length = 0
-          equipmentList.push(...res)
+          equipmentList.push(...list)
         }
       }
       if (data.type === 'makeUp') {
-        const res: any[] = await http.get('/sop/makeEquipment/all')
-        if (res && res.length > 0) {
+        const list: any[] = await http.get('/sop/makeEquipment/all')
+        if (list && list.length > 0) {
           equipmentList.length = 0
-          equipmentList.push(...res)
+          equipmentList.push(...list)
         }
       }
-      if (data.equipmentJson) {
-        const json = JSON.parse(data.equipmentJson)
-        form.opUser = json.opUser
-        form.opTime = json.opTime
+
+      const inspectionList: any[] = await http.get('/production/equipmentInspection/all', {
+        params: { lotNo: data.lotNo },
+      })
+      if (inspectionList && inspectionList.length > 0) {
         itemArray.length = 0
-        itemArray.push(...json.array)
+        itemArray.push(...inspectionList.map(item => ({ equipmentNo: item.equipmentNo })))
       }
     }
   }
@@ -67,16 +61,14 @@ const init = async (id: number) => {
   }
 }
 const submit = async () => {
-  const jsonForm: any = Object.assign({}, form)
-  jsonForm.opUser = authStore.user?.nickName ?? ''
-  jsonForm.opTime = dayjs().format('YYYY-MM-DD HH:mm:ss')
-  jsonForm.array = itemArray
-
   try {
     btnLoading.value = true
     const res: ApiResult<any> = await http.put('/production/mesLot', {
       id: mesLot.id,
-      equipmentJson: JSON.stringify(jsonForm),
+      lotNo: mesLot.lotNo,
+      productNo: mesLot.productNo,
+      productName: mesLot.productName,
+      equipmentList: itemArray.map(item => ({ equipmentNo: item.equipmentNo })),
     })
 
     if (res.code === 200) {

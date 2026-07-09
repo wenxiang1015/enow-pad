@@ -6,7 +6,7 @@ import { onLoad, onPullDownRefresh } from '@dcloudio/uni-app'
 import dayjs from 'dayjs'
 import { reactive, ref } from 'vue'
 import http from '@/utils/request'
-import { getOptionsLabel, hasRole } from '@/utils/tools'
+import { getOptionsLabel } from '@/utils/tools'
 
 // definePage({
 //   name: 'mesLot',
@@ -59,13 +59,6 @@ const dataArray = reactive<MesLot[]>([])
 const total = ref(0)
 const btnLoading = ref(false)
 const showSearch = ref(false)
-const auditTypeOptions = [
-  { label: '清洁', value: 'clean' },
-  { label: '消毒', value: 'disinfection' },
-  { label: '所有', value: '' },
-]
-const auditTypeCountMap = reactive<Record<string, number>>({})
-const currentType = ref<string>('')// 审核查询类型
 
 const navigateToLot = (row: MesLot) => {
   uni.navigateTo({
@@ -99,22 +92,6 @@ const navigateToMaterial = (row: MesLot) => {
     },
   })
 }
-const navigateTo = (row: MesLot, type: string) => {
-  uni.navigateTo({
-    url: '/pagesProd/mesLot/df',
-    success: (res) => {
-      const params = {
-        id: row.id,
-        type,
-        auditFlag: false,
-      }
-      if (hasRole('app:production:qc') && type !== 'rev') {
-        params.auditFlag = true
-      }
-      res.eventChannel.emit('init', params)
-    },
-  })
-}
 const getList = async () => {
   btnLoading.value = true
   try {
@@ -126,14 +103,9 @@ const getList = async () => {
       endTime: wipDateRange.value[1]
         ? dayjs(wipDateRange.value[1]).format('YYYY-MM-DD')
         : '',
-      auditType: '',
     }
-    if (currentType.value) {
-      params.auditType = currentType.value
-    }
-    const [listRes, countRes] = await Promise.all([
+    const [listRes] = await Promise.all([
       http.get('/production/mesLot/list', params) as Promise<TableData<MesLot>>,
-      http.get('/production/mesLot/auditTypeCount') as Promise<Record<string, number>>,
     ])
     dataArray.length = 0
     for (const item of listRes?.rows || []) {
@@ -143,14 +115,6 @@ const getList = async () => {
       item.revJson = item.revJson ? JSON.parse(item.revJson) : ''
       item.firstJson = item.firstJson ? JSON.parse(item.firstJson) : ''
       item.closeJson = item.closeJson ? JSON.parse(item.closeJson) : ''
-    }
-    if (countRes.code === 200 && countRes.data) {
-      const data = countRes.data
-      auditTypeCountMap.open = data.open || 0
-      auditTypeCountMap.clean = data.clean || 0
-      auditTypeCountMap.disinfection = data.disinfection || 0
-      auditTypeCountMap.first = data.first || 0
-      auditTypeCountMap.close = data.close || 0
     }
     dataArray.push(...(listRes?.rows || []))
     total.value = listRes?.total
@@ -162,9 +126,6 @@ const getList = async () => {
 const handleQuery = async () => {
   queryParams.pageNum = 1
   await getList()
-}
-const currentTypeChange = async () => {
-  await handleQuery()
 }
 const resetQuery = async () => {
   queryParams.lotNo = ''
@@ -281,18 +242,6 @@ onPullDownRefresh(handleRefresh)
     />
 
     <view class="filter-actions">
-      <wd-radio-group v-model="currentType" type="button" @change="currentTypeChange">
-        <wd-badge
-          v-for="item in auditTypeOptions"
-          :key="item.value || 'all'"
-          custom-class="badge"
-          :value="item.value ? (auditTypeCountMap[item.value] || 0) : ''"
-        >
-          <wd-radio :value="item.value">
-            {{ item.label }}
-          </wd-radio>
-        </wd-badge>
-      </wd-radio-group>
       <view>
         <wd-button size="small" @click="resetQuery">
           重置
@@ -420,58 +369,6 @@ onPullDownRefresh(handleRefresh)
       </template>
     </wd-table-column>
     <wd-table-column
-      prop="cleanJson"
-      label="清洁"
-      align="center"
-      width="100px"
-    >
-      <template #value="{ row }">
-        <view @click="navigateTo(row, 'clean')">
-          <template v-if="row.cleanJson && hasRole('app:production:qc')">
-            <wd-icon v-if="row.cleanJson.conclusion === '符合'" name="check" color="var(--wot-success-main)" />
-            <wd-icon v-else-if="row.cleanJson.conclusion === '不符合'" name="close" color="var(--wot-danger-main)" />
-            <wd-icon v-else name="stamp" color="var(--wot-warning-main)" />
-          </template>
-          <wd-icon v-if="hasRole('app:production:prod')" name="edit" color="var(--wot-text-secondary)" />
-        </view>
-      </template>
-    </wd-table-column>
-    <wd-table-column
-      prop="disinfectionJson"
-      label="消毒"
-      align="center"
-      width="100px"
-    >
-      <template #value="{ row }">
-        <view @click="navigateTo(row, 'disinfection')">
-          <template v-if="row.disinfectionJson && hasRole('app:production:qc')">
-            <wd-icon v-if="row.disinfectionJson.conclusion === '符合'" name="check" color="var(--wot-success-main)" />
-            <wd-icon v-else-if="row.disinfectionJson.conclusion === '不符合'" name="close" color="var(--wot-danger-main)" />
-            <wd-icon v-else name="stamp" color="var(--wot-warning-main)" />
-          </template>
-          <wd-icon v-if="hasRole('app:production:prod')" name="edit" color="var(--wot-text-secondary)" />
-        </view>
-      </template>
-    </wd-table-column>
-    <wd-table-column
-      v-if="hasRole('app:production:qc')"
-      prop="revJson"
-      label="清洁消毒检查"
-      align="center"
-      width="120px"
-    >
-      <template #value="{ row }">
-        <view @click="navigateTo(row, 'rev')">
-          <template v-if="row.revJson">
-            <wd-icon v-if="row.revJson.conclusion === '符合'" name="check" color="var(--wot-success-main)" />
-            <wd-icon v-else-if="row.revJson.conclusion === '不符合'" name="close" color="var(--wot-danger-main)" />
-            <wd-icon v-else name="stamp" color="var(--wot-warning-main)" />
-          </template>
-          <wd-icon v-else name="edit" color="var(--wot-text-secondary)" />
-        </view>
-      </template>
-    </wd-table-column>
-    <wd-table-column
       prop=""
       label="设备点检"
       align="center"
@@ -479,8 +376,7 @@ onPullDownRefresh(handleRefresh)
     >
       <template #value="{ row }">
         <view @click="navigateToEquipment(row)">
-          <wd-icon v-if="row.equipmentJson" name="check" color="var(--wot-success-main)" />
-          <wd-icon v-else name="edit" color="var(--wot-text-secondary)" />
+          <wd-icon name="edit" color="var(--wot-text-secondary)" />
         </view>
       </template>
     </wd-table-column>

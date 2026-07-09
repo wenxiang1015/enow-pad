@@ -4,7 +4,7 @@ onLaunch(() => {})
 
 <style lang="scss">
 @use '@wot-ui/ui/styles/theme/index.scss' as *;
-@import url("@/static/iconfont.css");
+@import "@/static/iconfont/iconfont.css";
 .page-wraper {
   min-height: calc(100vh - var(--window-top));
   box-sizing: border-box;

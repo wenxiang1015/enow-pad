@@ -10,6 +10,9 @@ const defaultOptions: ToastOptions = {
   duration: 2000,
   show: false,
 }
+
+let autoCloseTimer: ReturnType<typeof setTimeout> | null = null
+
 export const useGlobalToast = defineStore('global-toast', {
   state: (): GlobalToast => ({
     toastOptions: defaultOptions,
@@ -17,44 +20,63 @@ export const useGlobalToast = defineStore('global-toast', {
   }),
   getters: {},
   actions: {
-  // 打开Toast
     show(option: ToastOptions | string) {
       this.currentPage = getCurrentPath()
-      const options = CommonUtil.deepMerge(defaultOptions, typeof option === 'string' ? { msg: option } : option) as ToastOptions
-      this.toastOptions = CommonUtil.deepMerge(options, {
+      const rawOption = typeof option === 'string' ? { msg: option } : option
+      const userClosed = rawOption.closed
+      const options = CommonUtil.deepMerge(defaultOptions, rawOption) as ToastOptions
+      const duration = options.duration ?? defaultOptions.duration ?? 2000
+
+      if (autoCloseTimer) {
+        clearTimeout(autoCloseTimer)
+        autoCloseTimer = null
+      }
+
+      const { closed: _closed, ...restOptions } = options as ToastOptions & { closed?: () => void }
+      this.toastOptions = CommonUtil.deepMerge(restOptions, {
         show: true,
         position: options.position || 'middle',
       }) as ToastOptions
+
+      if (duration > 0) {
+        autoCloseTimer = setTimeout(() => {
+          autoCloseTimer = null
+          this.close()
+          userClosed?.()
+        }, duration)
+      }
     },
-    // 成功提示
     success(option: ToastOptions | string) {
       this.show(CommonUtil.deepMerge({
         iconName: 'success',
         duration: 1500,
       }, typeof option === 'string' ? { msg: option } : option) as ToastOptions)
     },
-    // 关闭提示
     error(option: ToastOptions | string) {
       this.show(CommonUtil.deepMerge({
         iconName: 'error',
         direction: 'vertical',
+        duration: 2000,
       }, typeof option === 'string' ? { msg: option } : option) as ToastOptions)
     },
-    // 常规提示
     info(option: ToastOptions | string) {
       this.show(CommonUtil.deepMerge({
         iconName: 'info',
+        duration: 2000,
       }, typeof option === 'string' ? { msg: option } : option) as ToastOptions)
     },
-    // 警告提示
     warning(option: ToastOptions | string) {
       this.show(CommonUtil.deepMerge({
         iconName: 'warning',
+        duration: 2000,
       }, typeof option === 'string' ? { msg: option } : option) as ToastOptions)
     },
-    // 关闭Toast
     close() {
-      this.toastOptions = defaultOptions
+      if (autoCloseTimer) {
+        clearTimeout(autoCloseTimer)
+        autoCloseTimer = null
+      }
+      this.toastOptions = { ...defaultOptions }
       this.currentPage = ''
     },
   },

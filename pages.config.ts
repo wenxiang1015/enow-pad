@@ -30,6 +30,11 @@ export default defineUniPages({
     // 动画配置
     animationType: 'pop-in',
     animationDuration: 300,
+
+    // #ifdef APP-PLUS
+    // 跟随系统横竖屏
+    pageOrientation: 'auto',
+    // #endif
   },
   tabBar: {
     custom: true,

@@ -19,6 +19,7 @@ export interface MesLot {
   firstJson?: string
   closeJson?: string
   opNo?: string
-  equipmentJson?: string
+  bcpArray?: string
+  lpArray?: string
   wlJson?: string
 }

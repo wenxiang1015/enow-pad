@@ -16,7 +16,10 @@ nextTick(() => {
 watch(() => toastOptions.value, (newVal) => {
   if (newVal && newVal.show) {
     if (currentPage.value === getCurrentPath()) {
-      toast.show(toastOptions.value)
+      toast.show({
+        ...toastOptions.value,
+        duration: 0,
+      })
     }
   }
   else {

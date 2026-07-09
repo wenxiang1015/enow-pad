@@ -10,7 +10,7 @@
 import { defineManifestConfig } from '@uni-helper/vite-plugin-uni-manifest'
 
 export default defineManifestConfig({
-  'name': 'wot-starter',
+  'name': '宜侬',
   'appid': '__UNI__1208592',
   'description': '',
   'versionName': '1.0.0',
@@ -27,6 +27,12 @@ export default defineManifestConfig({
       autoclose: true,
       delay: 0,
     },
+    screenOrientation: [
+      'portrait-primary',
+      'portrait-secondary',
+      'landscape-primary',
+      'landscape-secondary',
+    ],
     /* 模块配置 */
     modules: {},
     /* 应用发布信息 */

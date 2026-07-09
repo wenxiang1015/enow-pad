@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import type { ApiResult } from '@/types/common/apiResult'
+import type { Options } from '@/types/common/options'
 import type { TableData } from '@/types/common/tableData'
 import type { MesLotDayLine } from '@/types/production/mesLotDayLine'
 import type { CpInspection } from '@/types/qc/cpInspection'
+import type { E10Lot } from '@/types/qc/e10Lot'
 import { useGlobalToast } from '@/composables/useGlobalToast'
 import http from '@/utils/request'
 
@@ -15,8 +17,10 @@ definePage({
 
 const toast = useGlobalToast()
 const btnLoading = ref(false)
+const refreshItemsLoading = ref(false)
 const dayId = ref<string>()
 const currentDayLine = reactive<MesLotDayLine>({})
+const currentE10LotId = ref<number>()
 const queryParams = reactive({
   pageNum: 1,
   pageSize: 10,
@@ -25,7 +29,38 @@ const queryParams = reactive({
 })
 const dataArray = ref<CpInspection[]>([])
 const total = ref(0)
+const itemArray = ref<any[]>([])
+const hasDropTest = computed(() => itemArray.value.some(item => String(item.label ?? '').includes('单品跌落测试')))
+const DROP_TEST_REMARK_DEFAULT = '50公分跌倒一次，10pcs合格'
+const applyDropTestRemarkDefault = () => {
+  if (hasDropTest.value && !currentDayLine.remark)
+    currentDayLine.remark = DROP_TEST_REMARK_DEFAULT
+}
+const sailingsOptions: Options[] = [
+  { value: '0', label: '白班' },
+  { value: '1', label: '晚班' },
+]
 
+const submitAudit = async () => {
+  btnLoading.value = true
+  try {
+    const res: ApiResult<any> = await http.put('/production/mesLotDayLine/submitAudit', {
+      id: dayId.value,
+      remark: currentDayLine.remark,
+    })
+    if (res.code === 200) {
+      toast.success('提交成功')
+      uni.navigateBack({ delta: 1 })
+      uni.$emit('refreshMesLotDay')
+    }
+    else {
+      toast.error(res.msg || '提交失败')
+    }
+  }
+  finally {
+    btnLoading.value = false
+  }
+}
 const getList = async () => {
   btnLoading.value = true
   try {
@@ -41,12 +76,80 @@ const getList = async () => {
     btnLoading.value = false
   }
 }
+const loadMaterialLot = async () => {
+  currentE10LotId.value = undefined
+  itemArray.value = []
+  if (!currentDayLine.lotNo)
+    return
+
+  const e10LotRes: ApiResult<E10Lot> = await http.get('/qc/e10Lot/getByParams', {
+    lotNo: currentDayLine.lotNo,
+    lotCode: currentDayLine.lotCode,
+  })
+  if (e10LotRes.code === 200 && e10LotRes.data?.id) {
+    currentE10LotId.value = e10LotRes.data.id
+    itemArray.value = e10LotRes.data.itemArray ? JSON.parse(e10LotRes.data.itemArray) : []
+  }
+}
+const reloadDayLine = async () => {
+  if (!dayId.value)
+    return
+
+  const dayRes: ApiResult<MesLotDayLine> = await http.get(`/production/mesLotDayLine/${dayId.value}`)
+  if (dayRes.code === 200 && dayRes.data)
+    Object.assign(currentDayLine, dayRes.data)
+
+  await loadMaterialLot()
+  applyDropTestRemarkDefault()
+}
+const navigateToLotSave = () => {
+  if (!currentE10LotId.value) {
+    toast.error('未找到物料批信息，无法修改')
+    return
+  }
+
+  uni.navigateTo({
+    url: '/pagesProd/mesLot/lot/save',
+    success: (res) => {
+      res.eventChannel.emit('init', currentE10LotId.value, currentDayLine)
+    },
+  })
+}
+const handleRefreshItems = () => {
+  if (!currentE10LotId.value) {
+    toast.error('未找到物料批信息，无法更新检验项目')
+    return
+  }
+
+  uni.showModal({
+    title: '提示',
+    content: '是否强制更新该物料批的检验项目？',
+    success: async (modalRes) => {
+      if (!modalRes.confirm)
+        return
+
+      refreshItemsLoading.value = true
+      try {
+        const res: ApiResult<any> = await http.put(`/qc/e10Lot/refreshItems/${currentE10LotId.value}`)
+        if (res.code === 200)
+          toast.success('检验项目更新成功')
+        else
+          toast.error(res.msg || '检验项目更新失败')
+      }
+      finally {
+        refreshItemsLoading.value = false
+      }
+    },
+  })
+}
 const init = async (id: string) => {
   dayId.value = id
   const dayRes: ApiResult<MesLotDayLine> = await http.get(`/production/mesLotDayLine/${id}`)
-  if (dayRes.code === 200 && dayRes.data) {
+  if (dayRes.code === 200 && dayRes.data)
     Object.assign(currentDayLine, dayRes.data)
-  }
+
+  await loadMaterialLot()
+  applyDropTestRemarkDefault()
   await getList()
 }
 const pageChange = async (e: any) => {
@@ -98,6 +201,7 @@ let eventChannel: UniApp.EventChannel | null = null
 
 onLoad(() => {
   uni.$on('refreshMesLotInspection', getList)
+  uni.$on('refreshMesLot', reloadDayLine)
   const instance = getCurrentInstance() as any
   const pageVm = instance?.proxy as any
   eventChannel = pageVm?.getOpenerEventChannel?.() ?? null
@@ -106,6 +210,7 @@ onLoad(() => {
 
 onUnload(() => {
   uni.$off('refreshMesLotInspection', getList)
+  uni.$off('refreshMesLot', reloadDayLine)
   eventChannel?.off('init', init)
   eventChannel = null
 })
@@ -125,13 +230,23 @@ onUnload(() => {
             </view>
           </view>
         </view>
-        <view class="info-box">
+        <view class="info-box info-box--lot-code" @click="navigateToLotSave">
           <view class="info-item">
             <view class="info-item-label">
               物料批
             </view>
-            <view class="info-item-value">
-              {{ currentDayLine.lotCode }}
+            <view class="info-item-value-row">
+              <view class="info-item-value info-item-value--lot-code">
+                {{ currentDayLine.lotCode }}
+              </view>
+              <wd-button
+                size="mini"
+                variant="text"
+                icon="loop"
+                :loading="refreshItemsLoading"
+                :disabled="!currentE10LotId"
+                @click.stop="handleRefreshItems"
+              />
             </view>
           </view>
         </view>
@@ -151,7 +266,7 @@ onUnload(() => {
               班次
             </view>
             <view class="info-item-value">
-              {{ currentDayLine.sailings }}
+              {{ getOptionsLabel(sailingsOptions, currentDayLine.sailings) }}
             </view>
           </view>
         </view>
@@ -212,6 +327,24 @@ onUnload(() => {
     <view class="pagination-wrap">
       <wd-pagination v-model="queryParams.pageNum" :total="total" @change="pageChange" />
     </view>
+
+    <view v-if="hasDropTest" class="drop-test-panel">
+      <text class="drop-test-panel__label">
+        跌落24H
+      </text>
+      <wd-input v-model="currentDayLine.remark" />
+    </view>
+
+    <wd-button
+      v-if="['0', '3'].includes(currentDayLine.status)"
+      size="mini"
+      block
+      :loading="btnLoading"
+      @click="submitAudit"
+    >
+      提交审核
+      <text class="ali-icon ali-tubiao_tijiao" />
+    </wd-button>
   </view>
 </template>
 
@@ -257,6 +390,24 @@ onUnload(() => {
   min-width: 100%;
 }
 
+.info-box--lot-code {
+  background: #f0f6ff;
+  border-color: #c8dcff;
+}
+
+.info-item-value--lot-code {
+  color: #2f6bff;
+}
+
+.info-item-value-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8rpx;
+  flex: 1;
+  min-width: 0;
+}
+
 .info-item {
   display: flex;
   align-items: flex-start;
@@ -300,6 +451,21 @@ onUnload(() => {
   display: flex;
   justify-content: center;
   padding: 24rpx 0 8rpx;
+}
+
+.drop-test-panel {
+  margin: 16rpx 0 24rpx;
+  padding: 16rpx 20rpx;
+  border-radius: 12rpx;
+  background: var(--wot-fill-color-light, #f5f7fa);
+  border: 1rpx solid var(--wot-border-color-lighter, #e4e7ed);
+}
+
+.drop-test-panel__label {
+  display: block;
+  margin-bottom: 12rpx;
+  font-size: 26rpx;
+  color: var(--wot-text-secondary, #606266);
 }
 
 :deep(.delete-btn) {
