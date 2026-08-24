@@ -40,83 +40,489 @@
       "style": {
         "navigationStyle": "custom"
       }
+    },
+    {
+      "path": "pages/common/bluetooth",
+      "type": "page",
+      "name": "bluetooth",
+      "style": {
+        "navigationBarTitleText": "蓝牙打印机"
+      }
     }
   ],
   "subPackages": [
     {
       "root": "pagesProd",
       "pages": [
+        // #ifdef APP || H5 || MP-WEIXIN
+        {
+          "path": "lotRule/detail"
+        },
+        // #endif
+        // #ifdef APP || H5 || MP-WEIXIN
+        {
+          "path": "mesLot/equipment/index",
+          "type": "page",
+          "name": "mesLotEquipment",
+          "style": {
+            "navigationBarTitleText": "设备点检"
+          }
+        },
+        // #endif
+        // #ifdef APP || H5 || MP-WEIXIN
+        {
+          "path": "mesLot/equipment/item",
+          "type": "page",
+          "name": "mesLotEquipmentItem",
+          "style": {
+            "navigationBarTitleText": "点检项目"
+          }
+        },
+        // #endif
+        // #ifdef MP-WEIXIN
         {
           "path": "mesLot/index",
+          "type": "page"
+        },
+        // #endif
+        {
+          "path": "mesLot/index",
+          "type": "page",
+          "name": "mesLot",
           "style": {
-            "navigationBarTitleText": "mes生产批"
+            "navigationBarTitleText": "mes生产批",
+            "enablePullDownRefresh": true
+          }
+        },
+        // #ifdef APP || H5 || MP-WEIXIN
+        {
+          "path": "mesLot/material",
+          "type": "page",
+          "name": "mesLotMaterial",
+          "style": {
+            "navigationBarTitleText": "物料点检"
+          }
+        },
+        // #endif
+        // #ifdef APP || H5 || MP-WEIXIN
+        {
+          "path": "mesLot/df",
+          "type": "page",
+          "name": "mesLotDf",
+          "style": {
+            "navigationBarTitleText": "清洁消毒"
+          }
+        },
+        // #endif
+        // #ifdef APP || H5 || MP-WEIXIN
+        {
+          "path": "mesLot/sample",
+          "type": "page",
+          "name": "mesLotSample",
+          "style": {
+            "navigationBarTitleText": "裸品取样"
+          }
+        },
+        // #endif
+        // #ifdef APP || H5 || MP-WEIXIN
+        {
+          "path": "mesLot/packaging/index",
+          "type": "page",
+          "name": "mesLotPackagingList",
+          "style": {
+            "navigationBarTitleText": "包装防护列表"
+          }
+        },
+        // #endif
+        // #ifdef MP-WEIXIN
+        {
+          "path": "mesLot/packaging/save",
+          "type": "page"
+        },
+        // #endif
+        {
+          "path": "mesLot/packaging/save",
+          "type": "page",
+          "name": "mesLotPackagingSave",
+          "style": {
+            "navigationBarTitleText": "包装防护"
+          }
+        },
+        {
+          "path": "index",
+          "type": "page",
+          "name": "pagesProdIndex",
+          "style": {
+            "navigationBarTitleText": "生产"
+          }
+        },
+        {
+          "path": "equipmentException/index",
+          "type": "page",
+          "name": "equipmentExceptionIndex",
+          "style": {
+            "navigationBarTitleText": "设备异常记录",
+            "enablePullDownRefresh": true
+          }
+        },
+        {
+          "path": "equipmentException/list",
+          "type": "page",
+          "name": "equipmentExceptionList",
+          "style": {
+            "navigationBarTitleText": "设备异常"
+          }
+        },
+        {
+          "path": "equipmentException/save",
+          "type": "page",
+          "name": "equipmentExceptionSave",
+          "style": {
+            "navigationBarTitleText": "设备异常登记"
+          }
+        },
+        {
+          "path": "equipmentInspection/index",
+          "type": "page",
+          "name": "equipmentInspectionIndex",
+          "style": {
+            "navigationBarTitleText": "设备点检记录",
+            "enablePullDownRefresh": true
+          }
+        },
+        {
+          "path": "equipmentInspection/item",
+          "type": "page",
+          "name": "equipmentInspectionItem",
+          "style": {
+            "navigationBarTitleText": "点检项目"
+          }
+        },
+        {
+          "path": "equipmentUtilization/index",
+          "type": "page",
+          "name": "equipmentUtilizationIndex",
+          "style": {
+            "navigationBarTitleText": "设备使用率",
+            "enablePullDownRefresh": true
+          }
+        },
+        {
+          "path": "kanban/index",
+          "type": "page",
+          "name": "productionKanban",
+          "style": {
+            "navigationBarTitleText": "生产现场看板",
+            "enablePullDownRefresh": true
+          }
+        },
+        {
+          "path": "productionInspection/index",
+          "type": "page",
+          "name": "productionInspectionIndex",
+          "style": {
+            "navigationBarTitleText": "生产巡检记录",
+            "enablePullDownRefresh": true
+          }
+        },
+        {
+          "path": "weightEquipment/index",
+          "type": "page",
+          "name": "weightEquipmentList",
+          "style": {
+            "navigationBarTitleText": "称量设备"
+          }
+        },
+        {
+          "path": "weightEquipment/save",
+          "type": "page",
+          "name": "weightEquipmentSave",
+          "style": {
+            "navigationBarTitleText": "称量设备登记"
+          }
+        },
+        {
+          "path": "weightLog/index",
+          "type": "page",
+          "name": "weightLogIndex",
+          "style": {
+            "navigationBarTitleText": "称量校验记录",
+            "enablePullDownRefresh": true
+          }
+        },
+        {
+          "path": "weightLog/list",
+          "type": "page",
+          "name": "weightLogList",
+          "style": {
+            "navigationBarTitleText": "称量校准"
+          }
+        },
+        {
+          "path": "weightLog/save",
+          "type": "page",
+          "name": "weightLogSave",
+          "style": {
+            "navigationBarTitleText": "称量校准登记"
+          }
+        },
+        {
+          "path": "workReport/index",
+          "type": "page",
+          "name": "workReportList",
+          "style": {
+            "navigationBarTitleText": "报工记录"
+          }
+        },
+        {
+          "path": "workReport/save",
+          "type": "page",
+          "name": "workReportSave",
+          "style": {
+            "navigationBarTitleText": "报工登记"
           }
         },
         {
           "path": "mesLot/inspection/index",
+          "type": "page",
+          "name": "mesLotProductionInspection",
           "style": {
-            "navigationBarTitleText": "品质巡检"
+            "navigationBarTitleText": "生产巡检"
           }
         },
         {
           "path": "mesLot/inspection/save",
+          "type": "page",
+          "name": "mesLotProductionInspectionSave",
           "style": {
-            "navigationBarTitleText": "巡检登记",
-            "navigationStyle": "custom"
+            "navigationBarTitleText": "巡检登记"
           }
         },
         {
           "path": "mesLot/lot/index",
+          "type": "page",
+          "name": "mesLotProdLot",
           "style": {
             "navigationBarTitleText": "物料批"
           }
         },
         {
           "path": "mesLot/lot/save",
+          "type": "page",
+          "name": "mesLotProdLotSave",
           "style": {
             "navigationBarTitleText": "物料批登记"
           }
         },
         {
+          "path": "mesLot/processVerification/index",
+          "type": "page",
+          "name": "mesLotProcessVerification",
+          "style": {
+            "navigationBarTitleText": "生产过程",
+            "enablePullDownRefresh": true
+          }
+        },
+        {
+          "path": "mesLot/processVerification/save",
+          "type": "page",
+          "name": "mesLotProcessVerificationSave",
+          "style": {
+            "navigationBarTitleText": "生产过程登记"
+          }
+        }
+      ]
+    },
+    {
+      "root": "pagesQc",
+      "pages": [
+        // GENERATED BY UNI-PAGES, PLATFORM: APP || H5 || MP-WEIXIN
+        {
+          "path": "arrived/index",
+          "type": "page",
+          "name": "qcArrivedList",
+          "style": {
+            "navigationBarTitleText": "到货取样",
+            "enablePullDownRefresh": true
+          }
+        },
+        {
+          "path": "arrived/sampleTable",
+          "type": "page",
+          "name": "qcArrivedSampleTable",
+          "style": {
+            "navigationBarTitleText": "取样登记"
+          }
+        },
+        {
+          "path": "arrived/save",
+          "type": "page",
+          "name": "qcArrivedSave",
+          "style": {
+            "navigationBarTitleText": "到货取样"
+          }
+        },
+        {
+          "path": "inspection/index",
+          "type": "page",
+          "name": "qcInspectionHub",
+          "style": {
+            "navigationBarTitleText": "检验"
+          }
+        },
+        {
+          "path": "testing/index",
+          "type": "page",
+          "name": "qcTestingHub",
+          "style": {
+            "navigationBarTitleText": "测试"
+          }
+        },
+        {
+          "path": "testing/list",
+          "type": "page",
+          "name": "qcMaterialTestingList",
+          "style": {
+            "navigationBarTitleText": "测试列表",
+            "enablePullDownRefresh": true
+          }
+        },
+        {
+          "path": "testing/record",
+          "type": "page",
+          "name": "qcMaterialTestingRecord",
+          "style": {
+            "navigationBarTitleText": "测试记录"
+          }
+        },
+        {
+          "path": "inspection/material/index",
+          "type": "page",
+          "name": "qcMaterialRecordList",
+          "style": {
+            "navigationBarTitleText": "原料检验记录",
+            "enablePullDownRefresh": true
+          }
+        },
+        {
+          "path": "inspection/material/save",
+          "type": "page",
+          "name": "qcMaterialRecordSave",
+          "style": {
+            "navigationBarTitleText": "原料检验记录"
+          }
+        },
+        {
+          "path": "mesLot/inspection/index",
+          "type": "page",
+          "name": "mesLotInspection",
+          "style": {
+            "navigationBarTitleText": "品质巡检"
+          }
+        },
+        {
+          "path": "mesLot/inspection/save",
+          "type": "page",
+          "name": "mesLotInspectionSave",
+          "style": {
+            "navigationBarTitleText": "巡检登记"
+          }
+        },
+        {
+          "path": "mesLot/lot/index",
+          "type": "page",
+          "name": "mesLotCode",
+          "style": {
+            "navigationBarTitleText": "物料批"
+          }
+        },
+        {
+          "path": "mesLot/lot/save",
+          "type": "page",
+          "name": "mesLotLotSave",
+          "style": {
+            "navigationBarTitleText": "物料批登记"
+          }
+        },
+        {
+          "path": "mesLot/day/df",
+          "type": "page",
+          "name": "mesLotDayLineDf",
+          "style": {
+            "navigationBarTitleText": "生产过程控制"
+          }
+        },
+        {
           "path": "mesLot/day/index",
+          "type": "page",
+          "name": "mesLotDayList",
           "style": {
             "navigationBarTitleText": "生产排班列表"
           }
         },
         {
           "path": "mesLot/day/list",
+          "type": "page",
+          "name": "mesLotDay",
           "style": {
             "navigationBarTitleText": "生产排班列表"
           }
         },
         {
           "path": "mesLot/day/save",
+          "type": "page",
+          "name": "mesLotDaySave",
           "style": {
             "navigationBarTitleText": "生产排班登记"
           }
         },
+        // #ifdef APP || H5
         {
-          "path": "mesLot/day/df",
+          "path": "index",
+          "type": "page",
+          "name": "pagesQcIndex",
           "style": {
-            "navigationBarTitleText": "生产过程控制"
+            "navigationBarTitleText": "质量"
+          }
+        }
+        // #endif
+      ]
+    },
+    {
+      "root": "pagesRd",
+      "pages": [
+        // GENERATED BY UNI-PAGES, PLATFORM: APP || H5
+        {
+          "path": "index",
+          "type": "page",
+          "name": "pagesRdIndex",
+          "style": {
+            "navigationBarTitleText": "研发"
           }
         },
         {
-          "path": "mesLot/equipment",
+          "path": "stability/index",
+          "type": "page",
+          "name": "rdStabilityList",
           "style": {
-            "navigationBarTitleText": "设备点检"
+            "navigationBarTitleText": "配方稳定性",
+            "enablePullDownRefresh": true
           }
         },
         {
-          "path": "mesLot/material",
+          "path": "stability/record",
+          "type": "page",
+          "name": "rdStabilityRecord",
           "style": {
-            "navigationBarTitleText": "物料点检"
+            "navigationBarTitleText": "基础测试"
           }
         },
         {
-          "path": "lotRule/detail",
+          "path": "stability/item",
+          "type": "page",
+          "name": "rdStabilityItem",
           "style": {
-            "navigationBarTitleText": "批次规则详情"
+            "navigationBarTitleText": "扫码录入"
           }
         }
       ]

@@ -1,6 +1,6 @@
 /**
- * ���Ź������ڸ�ʽ����MySQL DATE_FORMAT ���
- * ʾ����%Y%m%d -> 20250101��%Y��%m��%d�� -> 2025��01��01��
+ * 批号规则日期格式（兼容 MySQL DATE_FORMAT 语法）
+ * 示例：%Y%m%d -> 20250101；%Y年%m月%d日 -> 2025年01月01日
  */
 
 const MYSQL_DATE_TOKENS: Array<[string, (date: Date) => string]> = [

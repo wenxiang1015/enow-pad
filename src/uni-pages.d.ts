@@ -6,7 +6,61 @@
 type _LocationUrl =
   "/pages/index/index" |
   "/pages/login" |
-  "/pages/about/index";
+  "/pages/about/index" |
+  "/pages/common/bluetooth" |
+  "/pagesProd/index" |
+  "/pagesProd/equipmentException/index" |
+  "/pagesProd/equipmentException/list" |
+  "/pagesProd/equipmentException/save" |
+  "/pagesProd/equipmentInspection/index" |
+  "/pagesProd/equipmentInspection/item" |
+  "/pagesProd/equipmentUtilization/index" |
+  "/pagesProd/kanban/index" |
+  "/pagesProd/lotRule/detail" |
+  "/pagesProd/mesLot/df" |
+  "/pagesProd/mesLot/index" |
+  "/pagesProd/mesLot/material" |
+  "/pagesProd/mesLot/sample" |
+  "/pagesProd/productionInspection/index" |
+  "/pagesProd/weightEquipment/index" |
+  "/pagesProd/weightEquipment/save" |
+  "/pagesProd/weightLog/index" |
+  "/pagesProd/weightLog/list" |
+  "/pagesProd/weightLog/save" |
+  "/pagesProd/workReport/index" |
+  "/pagesProd/workReport/save" |
+  "/pagesProd/mesLot/equipment/index" |
+  "/pagesProd/mesLot/equipment/item" |
+  "/pagesProd/mesLot/inspection/index" |
+  "/pagesProd/mesLot/inspection/save" |
+  "/pagesProd/mesLot/lot/index" |
+  "/pagesProd/mesLot/lot/save" |
+  "/pagesProd/mesLot/packaging/index" |
+  "/pagesProd/mesLot/packaging/save" |
+  "/pagesProd/mesLot/processVerification/index" |
+  "/pagesProd/mesLot/processVerification/save" |
+  "/pagesQc/index" |
+  "/pagesQc/arrived/index" |
+  "/pagesQc/arrived/sampleTable" |
+  "/pagesQc/arrived/save" |
+  "/pagesQc/inspection/index" |
+  "/pagesQc/testing/index" |
+  "/pagesQc/testing/list" |
+  "/pagesQc/testing/record" |
+  "/pagesQc/inspection/material/index" |
+  "/pagesQc/inspection/material/save" |
+  "/pagesQc/mesLot/day/df" |
+  "/pagesQc/mesLot/day/index" |
+  "/pagesQc/mesLot/day/list" |
+  "/pagesQc/mesLot/day/save" |
+  "/pagesQc/mesLot/inspection/index" |
+  "/pagesQc/mesLot/inspection/save" |
+  "/pagesQc/mesLot/lot/index" |
+  "/pagesQc/mesLot/lot/save" |
+  "/pagesRd/index" |
+  "/pagesRd/stability/index" |
+  "/pagesRd/stability/item" |
+  "/pagesRd/stability/record";
 
 interface NavigateToOptions {
   url: _LocationUrl;

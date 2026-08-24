@@ -1,0 +1,638 @@
+﻿<script setup lang="ts">
+import type { ApiResult } from '@/types/common/apiResult'
+import type { Options } from '@/types/common/options'
+import type { SimpleFileItem } from '@/types/common/simpleFileItem'
+import type {
+  QcMaterialTestBcItem,
+  QcMaterialTestColItem,
+  QcMaterialTestContentItem,
+  QcMaterialTesting,
+  QcMaterialTestTmRow,
+  QcMaterialTestXrxGroup,
+  QcMaterialTestXrxObsItem,
+  QcMaterialTestXrxText,
+} from '@/types/qc/materialTesting'
+import { onLoad } from '@dcloudio/uni-app'
+import { computed, reactive, ref } from 'vue'
+import MaterialTestBaseInfo from '@/pagesQc/components/MaterialTestBaseInfo.vue'
+import QcPanel from '@/pagesQc/components/QcPanel.vue'
+import { useGlobalToast } from '@/composables/useGlobalToast'
+import http from '@/utils/request'
+
+definePage({
+  name: 'qcMaterialTestingRecord',
+  style: {
+    navigationBarTitleText: '测试记录',
+  },
+})
+
+const BASE_OBS_CODES = ['wg', 'color', 'odor', 'texture']
+const TYPE_TITLE_MAP: Record<string, string> = {
+  xrx: '包材相容性记录',
+  tm: '包装涂抹记录',
+}
+
+interface FlatRow {
+  groupIndex: number
+  itemIndex: number
+  project: string
+  method: string
+  standard: string
+  label: string
+  rowSpan: number
+}
+
+interface SpanMethodParams {
+  row: Record<string, any>
+  columnIndex: number
+}
+
+const toast = useGlobalToast()
+const btnLoading = ref(false)
+const pageLoading = ref(false)
+const showColPicker = ref(false)
+const form = reactive<QcMaterialTesting>({})
+const bcpArray = reactive<QcMaterialTestContentItem[]>([])
+const bcArray = reactive<QcMaterialTestBcItem[]>([])
+const colArray = reactive<QcMaterialTestColItem[]>([])
+const dataArray = reactive<QcMaterialTestXrxGroup[]>([])
+const tmDataArray = reactive<QcMaterialTestTmRow[]>([])
+const selectedColIndex = ref<number | null>(null)
+
+const isXrx = computed(() => form.type === 'xrx')
+const isTm = computed(() => form.type === 'tm')
+const canEditResult = computed(() => isXrx.value || isTm.value)
+
+const colOptions = computed<Options[]>(() =>
+  colArray.map((c, index) => ({
+    label: c.label || (`t${index}`),
+    value: index,
+  })),
+)
+
+const selectedColLabel = computed(() => {
+  if (selectedColIndex.value === null)
+    return ''
+  return colArray[selectedColIndex.value]?.label || ''
+})
+
+const selectedColPickerValue = computed({
+  get: () => (selectedColIndex.value === null ? '' : selectedColIndex.value),
+  set: (value: string | number) => {
+    if (value === '' || value === null || value === undefined) {
+      selectedColIndex.value = null
+      return
+    }
+    selectedColIndex.value = Number(value)
+  },
+})
+
+const parseJsonArray = <T>(raw?: string | null): T[] => {
+  if (!raw)
+    return []
+  try {
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed as T[] : []
+  }
+  catch {
+    return []
+  }
+}
+
+const parseTextPayload = (raw?: string | null): QcMaterialTestXrxText => {
+  if (!raw)
+    return {}
+  try {
+    const parsed = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' ? parsed as QcMaterialTestXrxText : {}
+  }
+  catch {
+    return {}
+  }
+}
+
+const cellKey = (colIndex: number) => `c${colIndex}`
+
+const getItemsByCodes = (group: QcMaterialTestXrxGroup, codes: string[]) =>
+  (group.array || []).filter(z => codes.includes(String(z.code || '')))
+
+const buildTableData = (codes: string[]): FlatRow[] => {
+  const rows: FlatRow[] = []
+  dataArray.forEach((group, groupIndex) => {
+    const items = getItemsByCodes(group, codes)
+    const rowSpan = items.length || 1
+    items.forEach((item, itemIndex) => {
+      rows.push({
+        groupIndex,
+        itemIndex,
+        project: group.project || '',
+        method: group.method || '',
+        standard: group.standard || '',
+        label: item.label || '',
+        rowSpan: itemIndex === 0 ? rowSpan : 0,
+      })
+    })
+  })
+  return rows
+}
+
+const baseTableData = computed(() => buildTableData(BASE_OBS_CODES))
+
+const handleSpan = ({ row, columnIndex }: SpanMethodParams) => {
+  if ([0, 1, 2, 5, 6].includes(columnIndex)) {
+    const rowSpan = Number(row.rowSpan || 0)
+    if (rowSpan > 0)
+      return { rowspan: rowSpan, colspan: 1 }
+    return { rowspan: 0, colspan: 0 }
+  }
+}
+
+const getObsItem = (row: Record<string, any>, codes: string[]): QcMaterialTestXrxObsItem | null => {
+  const group = dataArray[row.groupIndex]
+  if (!group)
+    return null
+  return getItemsByCodes(group, codes)[row.itemIndex] || null
+}
+
+const getCellValue = (row: Record<string, any>) => {
+  if (selectedColIndex.value === null)
+    return ''
+  const item = getObsItem(row, BASE_OBS_CODES)
+  if (!item)
+    return ''
+  const value = item[cellKey(selectedColIndex.value)]
+  if (value === undefined || value === null)
+    return ''
+  return Array.isArray(value) ? value.join(',') : String(value)
+}
+
+const setCellValue = (row: Record<string, any>, value: string | number) => {
+  if (selectedColIndex.value === null)
+    return
+  const item = getObsItem(row, BASE_OBS_CODES)
+  if (!item)
+    return
+  item[cellKey(selectedColIndex.value)]
+    = value === undefined || value === null ? null : String(value)
+}
+
+const getTmCellValue = (row: Record<string, any>) => {
+  if (selectedColIndex.value === null)
+    return ''
+  const value = row[cellKey(selectedColIndex.value)]
+  if (value === undefined || value === null)
+    return ''
+  return String(value)
+}
+
+const setTmCellValue = (row: Record<string, any>, value: string | number) => {
+  if (selectedColIndex.value === null)
+    return
+  row[cellKey(selectedColIndex.value)]
+    = value === undefined || value === null ? null : String(value)
+}
+
+const toFileItems = (value: unknown): SimpleFileItem[] => {
+  if (value === undefined || value === null || value === '')
+    return []
+  if (Array.isArray(value)) {
+    return value
+      .map((item, index) => {
+        if (typeof item === 'string') {
+          const url = item.trim()
+          return url ? { name: `file-${index + 1}`, url } : null
+        }
+        if (item && typeof item === 'object') {
+          const url = String((item as SimpleFileItem).url || '').trim()
+          if (!url)
+            return null
+          return {
+            name: (item as SimpleFileItem).name || `file-${index + 1}`,
+            url,
+          }
+        }
+        return null
+      })
+      .filter(Boolean) as SimpleFileItem[]
+  }
+  if (typeof value === 'string') {
+    const text = value.trim()
+    if (!text)
+      return []
+    if (text.startsWith('[') || text.startsWith('{')) {
+      try {
+        return toFileItems(JSON.parse(text))
+      }
+      catch {
+        return []
+      }
+    }
+    return text
+      .split(',')
+      .map((url, index) => {
+        const next = url.trim()
+        return next ? { name: `file-${index + 1}`, url: next } : null
+      })
+      .filter(Boolean) as SimpleFileItem[]
+  }
+  return []
+}
+
+const getMediaItem = (row: Record<string, any>, code: 'img' | 'video') => {
+  const group = dataArray[row.groupIndex]
+  if (!group)
+    return null
+  return getItemsByCodes(group, [code])[0] || null
+}
+
+const getImgFiles = (row: Record<string, any>) => {
+  if (selectedColIndex.value === null)
+    return []
+  const item = getMediaItem(row, 'img')
+  if (!item)
+    return []
+  return toFileItems(item[cellKey(selectedColIndex.value)])
+}
+
+const setImgFiles = (row: Record<string, any>, files: SimpleFileItem[]) => {
+  if (selectedColIndex.value === null)
+    return
+  const item = getMediaItem(row, 'img')
+  if (!item)
+    return
+  item[cellKey(selectedColIndex.value)] = (files || [])
+    .map(file => file.url)
+    .filter(Boolean)
+    .join(',')
+}
+
+const getVideoFiles = (row: Record<string, any>) => {
+  if (selectedColIndex.value === null)
+    return []
+  const item = getMediaItem(row, 'video')
+  if (!item)
+    return []
+  return toFileItems(item[cellKey(selectedColIndex.value)])
+}
+
+const setVideoFiles = (row: Record<string, any>, files: SimpleFileItem[]) => {
+  if (selectedColIndex.value === null)
+    return
+  const item = getMediaItem(row, 'video')
+  if (!item)
+    return
+  const key = cellKey(selectedColIndex.value)
+  const prev = toFileItems(item[key])
+  item[key] = (files || []).map((file, index) => {
+    const old = prev.find(i => i.url === file.url)
+    return {
+      name: file.name || old?.name || `video-${index + 1}`,
+      url: file.url,
+    }
+  })
+}
+
+const getTmImgFiles = (row: Record<string, any>) => toFileItems(row.img)
+
+const setTmImgFiles = (row: Record<string, any>, files: SimpleFileItem[]) => {
+  row.img = (files || [])
+    .map(file => file.url)
+    .filter(Boolean)
+    .join(',')
+}
+
+const fillSelectedColumnOk = () => {
+  if (selectedColIndex.value === null) {
+    toast.warning('请先选择时间列')
+    return
+  }
+  const key = cellKey(selectedColIndex.value)
+  if (isXrx.value) {
+    for (const group of dataArray) {
+      for (const sub of getItemsByCodes(group, BASE_OBS_CODES))
+        sub[key] = '合格'
+    }
+    return
+  }
+  if (isTm.value) {
+    for (const row of tmDataArray)
+      row[key] = '合格'
+  }
+}
+
+const initSelectedCol = () => {
+  if (!colArray.length) {
+    selectedColIndex.value = null
+    return
+  }
+  if (selectedColIndex.value === null || selectedColIndex.value >= colArray.length)
+    selectedColIndex.value = 0
+}
+
+const loadDetail = async (id: number) => {
+  pageLoading.value = true
+  try {
+    const res = await http.get(`/qc/materialTesting/${id}`) as ApiResult<QcMaterialTesting>
+    if (res.code !== 200 || !res.data) {
+      toast.error(res.msg || '加载失败')
+      return
+    }
+
+    Object.assign(form, res.data)
+
+    bcpArray.length = 0
+    bcpArray.push(...parseJsonArray<QcMaterialTestContentItem>(res.data.bcpArray))
+
+    bcArray.length = 0
+    bcArray.push(...parseJsonArray<QcMaterialTestBcItem>(res.data.bcArray))
+
+    colArray.length = 0
+    dataArray.length = 0
+    tmDataArray.length = 0
+
+    const type = res.data.type || ''
+    if (TYPE_TITLE_MAP[type])
+      uni.setNavigationBarTitle({ title: TYPE_TITLE_MAP[type] })
+
+    if (type === 'xrx') {
+      const o = parseTextPayload(res.data.text)
+      colArray.push(...(o.colArray || []))
+      dataArray.push(...(o.dataArray || []))
+      if (!colArray.length || !dataArray.length) {
+        toast.warning('暂无测试数据，请先在后台初始化模板')
+        selectedColIndex.value = null
+        return
+      }
+      initSelectedCol()
+    }
+    else if (type === 'tm') {
+      const o = parseTextPayload(res.data.text)
+      colArray.push(...(o.colArray || []))
+      tmDataArray.push(...((o.dataArray || []) as unknown as QcMaterialTestTmRow[]))
+      if (!colArray.length || !tmDataArray.length) {
+        toast.warning('暂无测试数据，请先在后台初始化模板')
+        selectedColIndex.value = null
+        return
+      }
+      initSelectedCol()
+    }
+    else {
+      toast.warning('当前测试类型暂不支持 pad 填写')
+      selectedColIndex.value = null
+    }
+  }
+  finally {
+    pageLoading.value = false
+  }
+}
+
+const submit = async () => {
+  if (!form.id) {
+    toast.error('记录ID缺失')
+    return
+  }
+  if (!canEditResult.value) {
+    toast.warning('当前测试类型暂不支持 pad 填写')
+    return
+  }
+  if (selectedColIndex.value === null) {
+    toast.warning('请先选择时间列')
+    return
+  }
+  if (isXrx.value && !dataArray.length) {
+    toast.warning('暂无测试数据，请先在后台初始化模板')
+    return
+  }
+  if (isTm.value && !tmDataArray.length) {
+    toast.warning('暂无测试数据，请先在后台初始化模板')
+    return
+  }
+
+  try {
+    btnLoading.value = true
+    const payload = isTm.value
+      ? { colArray, dataArray: tmDataArray }
+      : { colArray, dataArray }
+    const res = await http.put('/qc/materialTesting', {
+      id: form.id,
+      text: JSON.stringify(payload),
+    }) as ApiResult<unknown>
+    if (res.code === 200) {
+      toast.success('保存成功')
+      uni.$emit('refreshQcMaterialTesting')
+      setTimeout(() => uni.navigateBack(), 500)
+    }
+    else {
+      toast.error(res.msg || '保存失败')
+    }
+  }
+  finally {
+    btnLoading.value = false
+  }
+}
+
+onLoad(async (options) => {
+  const id = Number(options?.id)
+  if (!id) {
+    toast.error('记录ID缺失')
+    return
+  }
+  await loadDetail(id)
+})
+</script>
+
+<template>
+  <view class="page-material-testing-record">
+    <view v-if="pageLoading" class="empty">
+      加载中...
+    </view>
+    <template v-else>
+      <QcPanel title="基础信息">
+        <MaterialTestBaseInfo
+          :form="form"
+          :bcp-array="bcpArray"
+          :bc-array="bcArray"
+        />
+      </QcPanel>
+
+      <QcPanel v-if="canEditResult" title="测试结果">
+        <view class="toolbar">
+          <view class="col-picker">
+            <wd-cell
+              title="选择时间列"
+              :value="selectedColLabel || '请选择'"
+              is-link
+              @click="showColPicker = true"
+            />
+          </view>
+          <view class="toolbar-actions">
+            <wd-button
+              size="small"
+              plain
+              :disabled="selectedColIndex === null"
+              @click="fillSelectedColumnOk"
+            >
+              本列全部合格
+            </wd-button>
+            <wd-button size="small" type="primary" :loading="btnLoading" @click="submit">
+              保存
+            </wd-button>
+          </view>
+        </view>
+
+        <view class="hint">
+          每次只编辑当前选中的时间列
+        </view>
+
+        <view v-if="isXrx && !dataArray.length" class="empty">
+          暂无测试数据，请先在后台初始化模板
+        </view>
+        <view v-else-if="isTm && !tmDataArray.length" class="empty">
+          暂无测试数据，请先在后台初始化模板
+        </view>
+
+        <wd-table
+          v-else-if="isXrx"
+          :data="baseTableData"
+          :span-method="handleSpan"
+          :height="480"
+        >
+          <wd-table-column prop="project" label="测试项目" align="center" :width="140" />
+          <wd-table-column prop="method" label="测试方法" :width="140" />
+          <wd-table-column prop="standard" label="判定标准" :width="220" />
+          <wd-table-column prop="label" label="观察项目" align="center" :width="100" />
+          <wd-table-column prop="value" :label="selectedColLabel || '当次结果'" :width="200">
+            <template #value="{ row }">
+              <wd-input
+                :model-value="getCellValue(row)"
+                :disabled="selectedColIndex === null"
+                clearable
+                @update:model-value="setCellValue(row, $event)"
+              />
+            </template>
+          </wd-table-column>
+          <wd-table-column prop="img" label="图片" align="center" :width="280">
+            <template #value="{ row }">
+              <ImageUpload
+                v-if="selectedColIndex !== null"
+                :model-value="getImgFiles(row)"
+                :limit="9"
+                @update:model-value="setImgFiles(row, $event)"
+              />
+              <text v-else>请先选择时间列</text>
+            </template>
+          </wd-table-column>
+          <wd-table-column prop="video" label="视频" align="center" :width="280">
+            <template #value="{ row }">
+              <ImageUpload
+                v-if="selectedColIndex !== null"
+                accept="video"
+                :model-value="getVideoFiles(row)"
+                :limit="3"
+                @update:model-value="setVideoFiles(row, $event)"
+              />
+              <text v-else>请先选择时间列</text>
+            </template>
+          </wd-table-column>
+        </wd-table>
+
+        <wd-table
+          v-else-if="isTm"
+          :data="tmDataArray"
+          :height="480"
+        >
+          <wd-table-column prop="nums" label="样品数量pcs" align="center" :width="140">
+            <template #value="{ row }">
+              <wd-input
+                v-model="row.nums"
+                type="number"
+                clearable
+              />
+            </template>
+          </wd-table-column>
+          <wd-table-column prop="temperature" label="温度" align="center" :width="140">
+            <template #value="{ row }">
+              <wd-input
+                v-model="row.temperature"
+                type="number"
+                clearable
+              />
+            </template>
+          </wd-table-column>
+          <wd-table-column prop="value" :label="selectedColLabel || '当次结果'" :width="200">
+            <template #value="{ row }">
+              <wd-input
+                :model-value="getTmCellValue(row)"
+                :disabled="selectedColIndex === null"
+                clearable
+                @update:model-value="setTmCellValue(row, $event)"
+              />
+            </template>
+          </wd-table-column>
+          <wd-table-column prop="img" label="图片" align="center" :width="280">
+            <template #value="{ row }">
+              <ImageUpload
+                :model-value="getTmImgFiles(row)"
+                :limit="9"
+                @update:model-value="setTmImgFiles(row, $event)"
+              />
+            </template>
+          </wd-table-column>
+        </wd-table>
+      </QcPanel>
+
+      <view v-else class="empty">
+        当前测试类型暂不支持 pad 填写
+      </view>
+    </template>
+
+    <wd-select-picker
+      v-model="selectedColPickerValue"
+      v-model:visible="showColPicker"
+      type="radio"
+      title="选择时间列"
+      :columns="colOptions"
+    />
+  </view>
+</template>
+
+<style scoped lang="scss">
+.page-material-testing-record {
+  padding: 12px 12px 24px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: stretch;
+  margin-bottom: 8px;
+}
+
+.col-picker {
+  flex: 1;
+  min-width: 240px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--wot-color-white, #fff);
+}
+
+.toolbar-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.hint {
+  margin-bottom: 12px;
+  color: var(--wot-color-theme, #4d80f0);
+  font-size: 13px;
+}
+
+.empty {
+  padding: 40px 12px;
+  text-align: center;
+  color: var(--wot-text-secondary, #999);
+}
+</style>

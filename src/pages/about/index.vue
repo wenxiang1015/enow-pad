@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useAuthStore } from '@/store/authStore'
+import { clearDictData } from '@/utils/tools'
 
 const authStore = useAuthStore()
 
@@ -18,6 +19,7 @@ const logOut = () => {
     success: async (res) => {
       if (res.confirm) {
         authStore.clearSession()
+        clearDictData()
         uni.reLaunch({ url: '/pages/login' })
       }
     },

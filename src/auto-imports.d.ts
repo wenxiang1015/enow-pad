@@ -9,12 +9,21 @@ declare global {
   const Apis: typeof import('./api/index')['Apis']
   const CommonUtil: typeof import('@wot-ui/ui')['CommonUtil']
   const EffectScope: typeof import('vue')['EffectScope']
+  const MES_LOT_DAY_LINE_JSON_STATUS: typeof import('./utils/mesLotDayLineJson')['MES_LOT_DAY_LINE_JSON_STATUS']
   const acceptHMRUpdate: typeof import('pinia')['acceptHMRUpdate']
+  const add: typeof import('./utils/number')['add']
   const alovaInstance: typeof import('./api/index')['alovaInstance']
   const api: typeof import('./api/index')['default']
   const apiDefinitions: typeof import('./api/apiDefinitions')['default']
   const asyncComputed: typeof import('@vueuse/core')['asyncComputed']
   const autoResetRef: typeof import('@vueuse/core')['autoResetRef']
+  const canAuditMesLotDayLineJson: typeof import('./utils/mesLotDayLineJson')['canAuditMesLotDayLineJson']
+  const canCancelSubmitMesLotDayLineJson: typeof import('./utils/mesLotDayLineJson')['canCancelSubmitMesLotDayLineJson']
+  const canEditMesLotDayLineJson: typeof import('./utils/mesLotDayLineJson')['canEditMesLotDayLineJson']
+  const canSubmitMesLotDayLineJson: typeof import('./utils/mesLotDayLineJson')['canSubmitMesLotDayLineJson']
+  const clearDictData: typeof import('./utils/tools')['clearDictData']
+  const clearImageUploadBusy: typeof import('./utils/imageUploadBusy')['clearImageUploadBusy']
+  const clearMesLotDayLineJsonRejectInfo: typeof import('./utils/mesLotDayLineJson')['clearMesLotDayLineJsonRejectInfo']
   const computed: typeof import('vue')['computed']
   const computedAsync: typeof import('@vueuse/core')['computedAsync']
   const computedEager: typeof import('@vueuse/core')['computedEager']
@@ -26,6 +35,7 @@ declare global {
   const createApp: typeof import('vue')['createApp']
   const createEventHook: typeof import('@vueuse/core')['createEventHook']
   const createGlobalState: typeof import('@vueuse/core')['createGlobalState']
+  const createImageUploadBusyToken: typeof import('./utils/imageUploadBusy')['createImageUploadBusyToken']
   const createInjectionState: typeof import('@vueuse/core')['createInjectionState']
   const createPinia: typeof import('pinia')['createPinia']
   const createReactiveFn: typeof import('@vueuse/core')['createReactiveFn']
@@ -40,10 +50,17 @@ declare global {
   const defineAsyncComponent: typeof import('vue')['defineAsyncComponent']
   const defineComponent: typeof import('vue')['defineComponent']
   const defineStore: typeof import('pinia')['defineStore']
+  const divide: typeof import('./utils/number')['divide']
   const eagerComputed: typeof import('@vueuse/core')['eagerComputed']
   const effectScope: typeof import('vue')['effectScope']
+  const ensureBluetoothScanReady: typeof import('./utils/bluetoothScan')['ensureBluetoothScanReady']
+  const ensureDictData: typeof import('./utils/tools')['ensureDictData']
   const extendRef: typeof import('@vueuse/core')['extendRef']
   const filterParams: typeof import('./utils/tools')['filterParams']
+  const fixedNumber: typeof import('./utils/number')['fixedNumber']
+  const formatDateParam: typeof import('./utils/tools')['formatDateParam']
+  const formatDisplayNumber: typeof import('./utils/number')['formatDisplayNumber']
+  const formatDurationHours: typeof import('./utils/number')['formatDurationHours']
   const getActivePinia: typeof import('pinia')['getActivePinia']
   const getAge: typeof import('./utils/tools')['getAge']
   const getCurrentInstance: typeof import('vue')['getCurrentInstance']
@@ -53,6 +70,10 @@ declare global {
   const getDictLabel: typeof import('./utils/tools')['getDictLabel']
   const getDictLabels: typeof import('./utils/tools')['getDictLabels']
   const getDictOptions: typeof import('./utils/tools')['getDictOptions']
+  const getMesLotDayLineJsonConclusion: typeof import('./utils/mesLotDayLineJson')['getMesLotDayLineJsonConclusion']
+  const getMesLotDayLineJsonField: typeof import('./utils/mesLotDayLineJson')['getMesLotDayLineJsonField']
+  const getMesLotDayLineJsonRejectReason: typeof import('./utils/mesLotDayLineJson')['getMesLotDayLineJsonRejectReason']
+  const getMesLotDayLineJsonStatus: typeof import('./utils/mesLotDayLineJson')['getMesLotDayLineJsonStatus']
   const getOptionsLabel: typeof import('./utils/tools')['getOptionsLabel']
   const getOptionsLabels: typeof import('./utils/tools')['getOptionsLabels']
   const h: typeof import('vue')['h']
@@ -63,6 +84,8 @@ declare global {
   const inject: typeof import('vue')['inject']
   const injectLocal: typeof import('@vueuse/core')['injectLocal']
   const isDefined: typeof import('@vueuse/core')['isDefined']
+  const isImageUploadBusy: typeof import('./utils/imageUploadBusy')['isImageUploadBusy']
+  const isNumeric: typeof import('./utils/number')['isNumeric']
   const isProxy: typeof import('vue')['isProxy']
   const isReactive: typeof import('vue')['isReactive']
   const isReadonly: typeof import('vue')['isReadonly']
@@ -75,6 +98,7 @@ declare global {
   const mapWritableState: typeof import('pinia')['mapWritableState']
   const markRaw: typeof import('vue')['markRaw']
   const mountApis: typeof import('./api/createApis')['mountApis']
+  const multiply: typeof import('./utils/number')['multiply']
   const navTo: typeof import('./utils/tools')['navTo']
   const nextTick: typeof import('vue')['nextTick']
   const onActivated: typeof import('vue')['onActivated']
@@ -118,6 +142,8 @@ declare global {
   const onUnload: typeof import('@dcloudio/uni-app')['onUnload']
   const onUnmounted: typeof import('vue')['onUnmounted']
   const onUpdated: typeof import('vue')['onUpdated']
+  const openAppSettings: typeof import('./utils/bluetoothScan')['openAppSettings']
+  const parseMesLotDayLineJson: typeof import('./utils/mesLotDayLineJson')['parseMesLotDayLineJson']
   const pausableWatch: typeof import('@vueuse/core')['pausableWatch']
   const persistPlugin: typeof import('./store/persist')['persistPlugin']
   const previewImg: typeof import('./utils/tools')['previewImg']
@@ -129,6 +155,7 @@ declare global {
   const reactiveComputed: typeof import('@vueuse/core')['reactiveComputed']
   const reactiveOmit: typeof import('@vueuse/core')['reactiveOmit']
   const reactivePick: typeof import('@vueuse/core')['reactivePick']
+  const readStorageContext: typeof import('./utils/pageContext')['readStorageContext']
   const readonly: typeof import('vue')['readonly']
   const ref: typeof import('vue')['ref']
   const refAutoReset: typeof import('@vueuse/core')['refAutoReset']
@@ -136,28 +163,37 @@ declare global {
   const refDefault: typeof import('@vueuse/core')['refDefault']
   const refThrottled: typeof import('@vueuse/core')['refThrottled']
   const refWithControl: typeof import('@vueuse/core')['refWithControl']
+  const renderMesLotDayLineJsonIcon: typeof import('./utils/mesLotDayLineJson')['renderMesLotDayLineJsonIcon']
   const request: typeof import('./utils/request')['default']
+  const requestAndroidBluetoothPermission: typeof import('./utils/bluetoothScan')['requestAndroidBluetoothPermission']
   const resetForm: typeof import('./utils/tools')['resetForm']
   const resolveComponent: typeof import('vue')['resolveComponent']
+  const resolvePageQueryId: typeof import('./utils/pageContext')['resolvePageQueryId']
+  const resolvePageQueryParam: typeof import('./utils/pageContext')['resolvePageQueryParam']
   const resolveRef: typeof import('@vueuse/core')['resolveRef']
   const resolveUnref: typeof import('@vueuse/core')['resolveUnref']
   const secondToMinute: typeof import('./utils/tools')['secondToMinute']
   const setActivePinia: typeof import('pinia')['setActivePinia']
+  const setImageUploadBusy: typeof import('./utils/imageUploadBusy')['setImageUploadBusy']
   const setMapStoreSuffix: typeof import('pinia')['setMapStoreSuffix']
   const shallowReactive: typeof import('vue')['shallowReactive']
   const shallowReadonly: typeof import('vue')['shallowReadonly']
   const shallowRef: typeof import('vue')['shallowRef']
   const storeToRefs: typeof import('pinia')['storeToRefs']
+  const subtract: typeof import('./utils/number')['subtract']
   const syncRef: typeof import('@vueuse/core')['syncRef']
   const syncRefs: typeof import('@vueuse/core')['syncRefs']
   const templateRef: typeof import('@vueuse/core')['templateRef']
   const themeColorOptions: typeof import('./composables/useManualTheme')['themeColorOptions']
   const throttledRef: typeof import('@vueuse/core')['throttledRef']
   const throttledWatch: typeof import('@vueuse/core')['throttledWatch']
+  const toDatePickerValue: typeof import('./utils/tools')['toDatePickerValue']
+  const toPercent: typeof import('./utils/number')['toPercent']
   const toRaw: typeof import('vue')['toRaw']
   const toReactive: typeof import('@vueuse/core')['toReactive']
   const toRef: typeof import('vue')['toRef']
   const toRefs: typeof import('vue')['toRefs']
+  const toRound: typeof import('./utils/number')['toRound']
   const toValue: typeof import('vue')['toValue']
   const triggerRef: typeof import('vue')['triggerRef']
   const tryOnBeforeMount: typeof import('@vueuse/core')['tryOnBeforeMount']
@@ -376,12 +412,20 @@ declare module 'vue' {
     readonly Apis: UnwrapRef<typeof import('./api/index')['Apis']>
     readonly CommonUtil: UnwrapRef<typeof import('@wot-ui/ui')['CommonUtil']>
     readonly EffectScope: UnwrapRef<typeof import('vue')['EffectScope']>
+    readonly MES_LOT_DAY_LINE_JSON_STATUS: UnwrapRef<typeof import('./utils/mesLotDayLineJson')['MES_LOT_DAY_LINE_JSON_STATUS']>
     readonly acceptHMRUpdate: UnwrapRef<typeof import('pinia')['acceptHMRUpdate']>
+    readonly add: UnwrapRef<typeof import('./utils/number')['add']>
     readonly alovaInstance: UnwrapRef<typeof import('./api/index')['alovaInstance']>
     readonly api: UnwrapRef<typeof import('./api/index')['default']>
     readonly apiDefinitions: UnwrapRef<typeof import('./api/apiDefinitions')['default']>
     readonly asyncComputed: UnwrapRef<typeof import('@vueuse/core')['asyncComputed']>
     readonly autoResetRef: UnwrapRef<typeof import('@vueuse/core')['autoResetRef']>
+    readonly canAuditMesLotDayLineJson: UnwrapRef<typeof import('./utils/mesLotDayLineJson')['canAuditMesLotDayLineJson']>
+    readonly canCancelSubmitMesLotDayLineJson: UnwrapRef<typeof import('./utils/mesLotDayLineJson')['canCancelSubmitMesLotDayLineJson']>
+    readonly canEditMesLotDayLineJson: UnwrapRef<typeof import('./utils/mesLotDayLineJson')['canEditMesLotDayLineJson']>
+    readonly canSubmitMesLotDayLineJson: UnwrapRef<typeof import('./utils/mesLotDayLineJson')['canSubmitMesLotDayLineJson']>
+    readonly clearDictData: UnwrapRef<typeof import('./utils/tools')['clearDictData']>
+    readonly clearMesLotDayLineJsonRejectInfo: UnwrapRef<typeof import('./utils/mesLotDayLineJson')['clearMesLotDayLineJsonRejectInfo']>
     readonly computed: UnwrapRef<typeof import('vue')['computed']>
     readonly computedAsync: UnwrapRef<typeof import('@vueuse/core')['computedAsync']>
     readonly computedEager: UnwrapRef<typeof import('@vueuse/core')['computedEager']>
@@ -407,10 +451,17 @@ declare module 'vue' {
     readonly defineAsyncComponent: UnwrapRef<typeof import('vue')['defineAsyncComponent']>
     readonly defineComponent: UnwrapRef<typeof import('vue')['defineComponent']>
     readonly defineStore: UnwrapRef<typeof import('pinia')['defineStore']>
+    readonly divide: UnwrapRef<typeof import('./utils/number')['divide']>
     readonly eagerComputed: UnwrapRef<typeof import('@vueuse/core')['eagerComputed']>
     readonly effectScope: UnwrapRef<typeof import('vue')['effectScope']>
+    readonly ensureBluetoothScanReady: UnwrapRef<typeof import('./utils/bluetoothScan')['ensureBluetoothScanReady']>
+    readonly ensureDictData: UnwrapRef<typeof import('./utils/tools')['ensureDictData']>
     readonly extendRef: UnwrapRef<typeof import('@vueuse/core')['extendRef']>
     readonly filterParams: UnwrapRef<typeof import('./utils/tools')['filterParams']>
+    readonly fixedNumber: UnwrapRef<typeof import('./utils/number')['fixedNumber']>
+    readonly formatDateParam: UnwrapRef<typeof import('./utils/tools')['formatDateParam']>
+    readonly formatDisplayNumber: UnwrapRef<typeof import('./utils/number')['formatDisplayNumber']>
+    readonly formatDurationHours: UnwrapRef<typeof import('./utils/number')['formatDurationHours']>
     readonly getActivePinia: UnwrapRef<typeof import('pinia')['getActivePinia']>
     readonly getAge: UnwrapRef<typeof import('./utils/tools')['getAge']>
     readonly getCurrentInstance: UnwrapRef<typeof import('vue')['getCurrentInstance']>
@@ -420,6 +471,10 @@ declare module 'vue' {
     readonly getDictLabel: UnwrapRef<typeof import('./utils/tools')['getDictLabel']>
     readonly getDictLabels: UnwrapRef<typeof import('./utils/tools')['getDictLabels']>
     readonly getDictOptions: UnwrapRef<typeof import('./utils/tools')['getDictOptions']>
+    readonly getMesLotDayLineJsonConclusion: UnwrapRef<typeof import('./utils/mesLotDayLineJson')['getMesLotDayLineJsonConclusion']>
+    readonly getMesLotDayLineJsonField: UnwrapRef<typeof import('./utils/mesLotDayLineJson')['getMesLotDayLineJsonField']>
+    readonly getMesLotDayLineJsonRejectReason: UnwrapRef<typeof import('./utils/mesLotDayLineJson')['getMesLotDayLineJsonRejectReason']>
+    readonly getMesLotDayLineJsonStatus: UnwrapRef<typeof import('./utils/mesLotDayLineJson')['getMesLotDayLineJsonStatus']>
     readonly getOptionsLabel: UnwrapRef<typeof import('./utils/tools')['getOptionsLabel']>
     readonly getOptionsLabels: UnwrapRef<typeof import('./utils/tools')['getOptionsLabels']>
     readonly h: UnwrapRef<typeof import('vue')['h']>
@@ -430,6 +485,7 @@ declare module 'vue' {
     readonly inject: UnwrapRef<typeof import('vue')['inject']>
     readonly injectLocal: UnwrapRef<typeof import('@vueuse/core')['injectLocal']>
     readonly isDefined: UnwrapRef<typeof import('@vueuse/core')['isDefined']>
+    readonly isNumeric: UnwrapRef<typeof import('./utils/number')['isNumeric']>
     readonly isProxy: UnwrapRef<typeof import('vue')['isProxy']>
     readonly isReactive: UnwrapRef<typeof import('vue')['isReactive']>
     readonly isReadonly: UnwrapRef<typeof import('vue')['isReadonly']>
@@ -442,6 +498,7 @@ declare module 'vue' {
     readonly mapWritableState: UnwrapRef<typeof import('pinia')['mapWritableState']>
     readonly markRaw: UnwrapRef<typeof import('vue')['markRaw']>
     readonly mountApis: UnwrapRef<typeof import('./api/createApis')['mountApis']>
+    readonly multiply: UnwrapRef<typeof import('./utils/number')['multiply']>
     readonly navTo: UnwrapRef<typeof import('./utils/tools')['navTo']>
     readonly nextTick: UnwrapRef<typeof import('vue')['nextTick']>
     readonly onActivated: UnwrapRef<typeof import('vue')['onActivated']>
@@ -485,6 +542,8 @@ declare module 'vue' {
     readonly onUnload: UnwrapRef<typeof import('@dcloudio/uni-app')['onUnload']>
     readonly onUnmounted: UnwrapRef<typeof import('vue')['onUnmounted']>
     readonly onUpdated: UnwrapRef<typeof import('vue')['onUpdated']>
+    readonly openAppSettings: UnwrapRef<typeof import('./utils/bluetoothScan')['openAppSettings']>
+    readonly parseMesLotDayLineJson: UnwrapRef<typeof import('./utils/mesLotDayLineJson')['parseMesLotDayLineJson']>
     readonly pausableWatch: UnwrapRef<typeof import('@vueuse/core')['pausableWatch']>
     readonly persistPlugin: UnwrapRef<typeof import('./store/persist')['persistPlugin']>
     readonly previewImg: UnwrapRef<typeof import('./utils/tools')['previewImg']>
@@ -496,6 +555,7 @@ declare module 'vue' {
     readonly reactiveComputed: UnwrapRef<typeof import('@vueuse/core')['reactiveComputed']>
     readonly reactiveOmit: UnwrapRef<typeof import('@vueuse/core')['reactiveOmit']>
     readonly reactivePick: UnwrapRef<typeof import('@vueuse/core')['reactivePick']>
+    readonly readStorageContext: UnwrapRef<typeof import('./utils/pageContext')['readStorageContext']>
     readonly readonly: UnwrapRef<typeof import('vue')['readonly']>
     readonly ref: UnwrapRef<typeof import('vue')['ref']>
     readonly refAutoReset: UnwrapRef<typeof import('@vueuse/core')['refAutoReset']>
@@ -503,9 +563,13 @@ declare module 'vue' {
     readonly refDefault: UnwrapRef<typeof import('@vueuse/core')['refDefault']>
     readonly refThrottled: UnwrapRef<typeof import('@vueuse/core')['refThrottled']>
     readonly refWithControl: UnwrapRef<typeof import('@vueuse/core')['refWithControl']>
+    readonly renderMesLotDayLineJsonIcon: UnwrapRef<typeof import('./utils/mesLotDayLineJson')['renderMesLotDayLineJsonIcon']>
     readonly request: UnwrapRef<typeof import('./utils/request')['default']>
+    readonly requestAndroidBluetoothPermission: UnwrapRef<typeof import('./utils/bluetoothScan')['requestAndroidBluetoothPermission']>
     readonly resetForm: UnwrapRef<typeof import('./utils/tools')['resetForm']>
     readonly resolveComponent: UnwrapRef<typeof import('vue')['resolveComponent']>
+    readonly resolvePageQueryId: UnwrapRef<typeof import('./utils/pageContext')['resolvePageQueryId']>
+    readonly resolvePageQueryParam: UnwrapRef<typeof import('./utils/pageContext')['resolvePageQueryParam']>
     readonly resolveRef: UnwrapRef<typeof import('@vueuse/core')['resolveRef']>
     readonly resolveUnref: UnwrapRef<typeof import('@vueuse/core')['resolveUnref']>
     readonly secondToMinute: UnwrapRef<typeof import('./utils/tools')['secondToMinute']>
@@ -515,16 +579,20 @@ declare module 'vue' {
     readonly shallowReadonly: UnwrapRef<typeof import('vue')['shallowReadonly']>
     readonly shallowRef: UnwrapRef<typeof import('vue')['shallowRef']>
     readonly storeToRefs: UnwrapRef<typeof import('pinia')['storeToRefs']>
+    readonly subtract: UnwrapRef<typeof import('./utils/number')['subtract']>
     readonly syncRef: UnwrapRef<typeof import('@vueuse/core')['syncRef']>
     readonly syncRefs: UnwrapRef<typeof import('@vueuse/core')['syncRefs']>
     readonly templateRef: UnwrapRef<typeof import('@vueuse/core')['templateRef']>
     readonly themeColorOptions: UnwrapRef<typeof import('./composables/useManualTheme')['themeColorOptions']>
     readonly throttledRef: UnwrapRef<typeof import('@vueuse/core')['throttledRef']>
     readonly throttledWatch: UnwrapRef<typeof import('@vueuse/core')['throttledWatch']>
+    readonly toDatePickerValue: UnwrapRef<typeof import('./utils/tools')['toDatePickerValue']>
+    readonly toPercent: UnwrapRef<typeof import('./utils/number')['toPercent']>
     readonly toRaw: UnwrapRef<typeof import('vue')['toRaw']>
     readonly toReactive: UnwrapRef<typeof import('@vueuse/core')['toReactive']>
     readonly toRef: UnwrapRef<typeof import('vue')['toRef']>
     readonly toRefs: UnwrapRef<typeof import('vue')['toRefs']>
+    readonly toRound: UnwrapRef<typeof import('./utils/number')['toRound']>
     readonly toValue: UnwrapRef<typeof import('vue')['toValue']>
     readonly triggerRef: UnwrapRef<typeof import('vue')['triggerRef']>
     readonly tryOnBeforeMount: UnwrapRef<typeof import('@vueuse/core')['tryOnBeforeMount']>

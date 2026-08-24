@@ -3,18 +3,17 @@ import type { Options } from '@/types/common/options'
 import type { TableData } from '@/types/common/tableData'
 import type { MesLot } from '@/types/production/mesLot'
 import { onLoad, onPullDownRefresh } from '@dcloudio/uni-app'
-import dayjs from 'dayjs'
 import { reactive, ref } from 'vue'
 import http from '@/utils/request'
-import { getOptionsLabel } from '@/utils/tools'
+import { formatDateParam, getOptionsLabel } from '@/utils/tools'
 
-// definePage({
-//   name: 'mesLot',
-//   style: {
-//     navigationBarTitleText: 'mes生产批',
-//     enablePullDownRefresh: true,
-//   },
-// })
+definePage({
+  name: 'mesLot',
+  style: {
+    navigationBarTitleText: 'mes生产批',
+    enablePullDownRefresh: true,
+  },
+})
 
 const showFactoryPicker = ref(false)
 const showMb005Picker = ref(false)
@@ -78,7 +77,7 @@ const navigateToDay = (row: MesLot) => {
 }
 const navigateToEquipment = (row: MesLot) => {
   uni.navigateTo({
-    url: '/pagesProd/mesLot/equipment',
+    url: '/pagesProd/mesLot/equipment/index',
     success: (res) => {
       res.eventChannel.emit('init', row.id)
     },
@@ -97,12 +96,8 @@ const getList = async () => {
   try {
     const params = {
       ...queryParams,
-      startTime: wipDateRange.value[0]
-        ? dayjs(wipDateRange.value[0]).format('YYYY-MM-DD')
-        : '',
-      endTime: wipDateRange.value[1]
-        ? dayjs(wipDateRange.value[1]).format('YYYY-MM-DD')
-        : '',
+      startTime: formatDateParam(wipDateRange.value[0]),
+      endTime: formatDateParam(wipDateRange.value[1]),
     }
     const [listRes] = await Promise.all([
       http.get('/production/mesLot/list', params) as Promise<TableData<MesLot>>,

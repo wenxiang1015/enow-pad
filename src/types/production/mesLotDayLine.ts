@@ -8,6 +8,7 @@ export interface MesLotDayLine {
   openJson?: string
   closeJson?: string
   firstJson?: string
+  bcpArray?: string
   createBy?: string
   createTime?: string
   wgNums?: number

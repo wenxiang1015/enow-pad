@@ -2,6 +2,7 @@ export interface E10Lot {
   id?: number
   lotNo?: string
   lotCode?: string
+  itemCode?: string
   wgNums?: number
   gnNums?: number
   opNo?: string

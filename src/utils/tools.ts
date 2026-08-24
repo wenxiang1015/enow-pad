@@ -1,9 +1,47 @@
+import dayjs from 'dayjs'
 import { useAuthStore } from '@/store/authStore'
+import http from '@/utils/request'
 
 interface Dict {
   dictValue: string
   dictLabel: string
   [key: string]: unknown
+}
+
+type DictStorageMap = Record<string, Dict[]>
+
+const STATUS_FALLBACK: Dict[] = [
+  { dictValue: '0', dictLabel: '待提交' },
+  { dictValue: '1', dictLabel: '待审核' },
+  { dictValue: '2', dictLabel: '已通过' },
+  { dictValue: '3', dictLabel: '已驳回' },
+]
+
+function readDictStorage(): DictStorageMap {
+  const data = uni.getStorageSync('dict_data')
+  if (data && typeof data === 'object')
+    return data as DictStorageMap
+  return {}
+}
+
+function writeDictStorage(dictData: DictStorageMap) {
+  uni.setStorageSync('dict_data', dictData)
+}
+
+/** 登录时拉取全部字典并写入本地缓存 */
+export async function ensureDictData(force = false) {
+  const cached = readDictStorage()
+  if (!force && Object.keys(cached).length > 0)
+    return cached
+
+  const dictRes = await http.get<DictStorageMap>('/system/dict/all', undefined, { skipLoading: true })
+  const next = (dictRes && typeof dictRes === 'object') ? dictRes : {}
+  writeDictStorage(next)
+  return next
+}
+
+export function clearDictData() {
+  uni.removeStorageSync('dict_data')
 }
 
 export const filterParams = (obj: any) => {
@@ -37,10 +75,14 @@ export const previewImg = (url?: string) => {
 }
 
 export const getDictOptions = (dictType: string) => {
-  const dictData: any = uni.getStorageSync('dict_data')
-  if (dictData) {
-    return dictData[dictType]
-  }
+  const dictData = readDictStorage()
+  const options = dictData[dictType]
+  if (Array.isArray(options) && options.length)
+    return options
+  // 审核状态兜底，避免字典未加载时筛选项为空
+  if (dictType === 'process_status')
+    return STATUS_FALLBACK
+  return []
 }
 
 export const getDictData = (dictType: string) => {
@@ -90,6 +132,36 @@ export const getOptionsLabel = (array: Array<any>, value: string) => {
   else {
     return ''
   }
+}
+
+/** wd-datetime-picker 返回毫秒时间戳，提交接口前需格式化为 yyyy-MM-dd */
+export const formatDateParam = (value: string | number | undefined | null) => {
+  if (value === undefined || value === null || value === '')
+    return ''
+  if (typeof value === 'number')
+    return dayjs(value).format('YYYY-MM-DD')
+  const str = String(value).trim()
+  if (/^\d+$/.test(str)) {
+    const num = Number(str)
+    const ms = str.length <= 10 ? num * 1000 : num
+    return dayjs(ms).format('YYYY-MM-DD')
+  }
+  return str.slice(0, 10)
+}
+
+/** 表单日期值转为 wd-datetime-picker 所需的时间戳 */
+export const toDatePickerValue = (value: string | number | undefined | null): string | number => {
+  if (value === undefined || value === null || value === '')
+    return ''
+  if (typeof value === 'number')
+    return value
+  const str = String(value).trim()
+  if (/^\d+$/.test(str)) {
+    const num = Number(str)
+    return str.length <= 10 ? num * 1000 : num
+  }
+  const parsed = dayjs(str.slice(0, 10))
+  return parsed.isValid() ? parsed.valueOf() : ''
 }
 
 export const getOptionsLabels = (array: Array<any>, value: string) => {

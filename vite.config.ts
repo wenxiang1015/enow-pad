@@ -33,6 +33,9 @@ export default defineConfig({
         'src/subPages',
         'src/subEcharts',
         'src/subAsyncEcharts',
+        'src/pagesProd',
+        'src/pagesQc',
+        'src/pagesRd',
       ],
       /**
        * 排除的页面，相对于 dir 和 subPackages

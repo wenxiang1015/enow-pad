@@ -2,11 +2,12 @@
 import type { ApiResult } from '@/types/common/apiResult'
 import type { TableData } from '@/types/common/tableData'
 import type { E10Lot } from '@/types/qc/e10Lot'
+import { onLoad, onUnload } from '@dcloudio/uni-app'
 import { useGlobalToast } from '@/composables/useGlobalToast'
 import http from '@/utils/request'
 
 definePage({
-  name: 'mesLotCode',
+  name: 'mesLotProdLot',
   style: {
     navigationBarTitleText: '物料批',
   },
@@ -15,7 +16,7 @@ definePage({
 const toast = useGlobalToast()
 const btnLoading = ref(false)
 const showSearch = ref(true)
-const currentLotNo = ref<string>()
+const currentLotNo = ref<string>('')
 const queryParams = reactive({
   pageNum: 1,
   pageSize: 10,
@@ -47,8 +48,8 @@ const getList = async () => {
 }
 
 const init = async (lotNo: string) => {
-  currentLotNo.value = lotNo
-  await getList()
+  currentLotNo.value = lotNo || ''
+  await handleQuery()
 }
 
 const handleQuery = async () => {
@@ -57,7 +58,6 @@ const handleQuery = async () => {
 }
 
 const resetQuery = async () => {
-  queryParams.lotNo = ''
   queryParams.lotCode = ''
   await handleQuery()
 }
@@ -162,13 +162,12 @@ onUnload(() => {
     <wd-table-column prop="wgNums" label="外观抽样" align="center" :width="120" />
     <wd-table-column prop="gnNums" label="功能抽样" align="center" :width="120" />
     <wd-table-column prop="opNo" label="作业站" align="center" :width="120" />
-    <wd-table-column prop="gzlType" label="净含量采集类型" align="center" :width="180">
+    <wd-table-column prop="gzlType" label="净含量采集类型" align="center" :width="200">
       <template #value="{ row }">
         {{ getOptionsLabel(gzlTypeOptions, row.gzlType) }}
       </template>
     </wd-table-column>
     <wd-table-column prop="gzlCount" label="净含量样品数量" align="center" :width="180" />
-    <wd-table-column prop="qbCount" label="采集次数" align="center" :width="140" />
     <wd-table-column prop="upperLimit" label="上限" align="center" :width="120" />
     <wd-table-column prop="lowerLimit" label="下限" align="center" :width="120" />
     <wd-table-column prop="gravity" label="比重" align="center" :width="120" />

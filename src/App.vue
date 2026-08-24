@@ -1,5 +1,13 @@
 <script setup lang="ts">
-onLaunch(() => {})
+onLaunch(() => {
+  // #ifdef APP-PLUS
+  uni.loadFontFace({
+    family: 'ali-icon',
+    source: 'url("/static/iconfont/iconfont.ttf")',
+    global: true,
+  })
+  // #endif
+})
 </script>
 
 <style lang="scss">

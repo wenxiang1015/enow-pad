@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { hasPerms, navTo } from '@/utils/tools'
+import { hasRole, navTo } from '@/utils/tools'
 
 definePage({
   name: 'home',
@@ -84,36 +84,42 @@ function handleThemeColorSelect(option: any) {
       </view>
     </view>
 
-    <view class="animated-card card-delay-4 mx-3" style="margin-top: 10px;">
+    <view class="mx-3" style="margin-top: 10px;">
       <view class="grid grid-cols-2 gap-3">
         <view
-          v-if="hasPerms('production:mesLot:list')"
-          class="rounded-2 bg-white p-4 text-center shadow-sm dark:bg-[var(--wot-dark-background2)]"
-          @click="navTo('/pagesProd/mesLot/index')"
+          v-if="hasRole('app:production:prod')"
+          class="animated-card card-delay-4 rounded-2 bg-white p-4 text-center shadow-sm dark:bg-[var(--wot-dark-background2)]"
+          @click="navTo('/pagesProd/index')"
         >
-          <view class="mx-auto mb-2 h-16 w-16 flex items-center justify-center rounded-full" :style="{ backgroundColor: `${currentThemeColor.primary}1A` }">
-            <text class="ali-icon ali-shengchanguocheng-shengchanzhihang-weixuan text-8" :style="{ color: currentThemeColor.primary }" />
+          <view class="mx-auto mb-2 h-16 w-16 flex items-center justify-center rounded-full bg-orange-50 dark:bg-orange-950/40">
+            <text class="ali-icon ali-shengchan text-8 text-orange-500" />
           </view>
-          <view class="mb-1 text-3.5 font-bold wot-text-text-main">
-            生产过程
-          </view>
-          <view class="text-2.5 wot-text-text-auxiliary">
-            进入生产批次管理
+          <view class="text-3.5 font-bold wot-text-text-main">
+            生产
           </view>
         </view>
         <view
-          v-if="hasPerms('production:mesLot:list')"
-          class="rounded-2 bg-white p-4 text-center shadow-sm dark:bg-[var(--wot-dark-background2)]"
-          @click="navTo('/pagesProd/mesLot/day/index')"
+          v-if="hasRole('app:production:qc')"
+          class="animated-card card-delay-5 rounded-2 bg-white p-4 text-center shadow-sm dark:bg-[var(--wot-dark-background2)]"
+          @click="navTo('/pagesQc/index')"
         >
-          <view class="mx-auto mb-2 h-16 w-16 flex items-center justify-center rounded-full" :style="{ backgroundColor: `${currentThemeColor.primary}1A` }">
-            <text class="ali-icon ali-xiangmuguanli text-8" :style="{ color: currentThemeColor.primary }" />
+          <view class="mx-auto mb-2 h-16 w-16 flex items-center justify-center rounded-full bg-green-50 dark:bg-green-950/40">
+            <text class="ali-icon ali-zhiliang-xianxing text-8 text-green-500" />
           </view>
-          <view class="mb-1 text-3.5 font-bold wot-text-text-main">
-            巡检记录
+          <view class="text-3.5 font-bold wot-text-text-main">
+            质量
           </view>
-          <view class="text-2.5 wot-text-text-auxiliary">
-            进入品质巡检
+        </view>
+        <view
+          v-if="hasRole('app:rd')"
+          class="animated-card card-delay-6 rounded-2 bg-white p-4 text-center shadow-sm dark:bg-[var(--wot-dark-background2)]"
+          @click="navTo('/pagesRd/index')"
+        >
+          <view class="mx-auto mb-2 h-16 w-16 flex items-center justify-center rounded-full bg-blue-50 dark:bg-blue-950/40">
+            <text class="ali-icon ali-yanfapingtai text-8 text-blue-500" />
+          </view>
+          <view class="text-3.5 font-bold wot-text-text-main">
+            研发
           </view>
         </view>
       </view>
@@ -176,6 +182,14 @@ function handleThemeColorSelect(option: any) {
 
 .card-delay-4 {
   animation-delay: 0.75s;
+}
+
+.card-delay-5 {
+  animation-delay: 0.95s;
+}
+
+.card-delay-6 {
+  animation-delay: 1.15s;
 }
 
 @keyframes riseUp {

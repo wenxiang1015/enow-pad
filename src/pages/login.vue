@@ -2,6 +2,7 @@
 import type { AuthUser } from '@/store/authStore'
 import { useAuthStore } from '@/store/authStore'
 import http from '@/utils/request'
+import { ensureDictData } from '@/utils/tools'
 
 definePage({
   name: 'login',
@@ -57,6 +58,12 @@ async function submit() {
         perms: res.perms ?? [],
         roles: res.roles ?? [],
       })
+      try {
+        await ensureDictData(true)
+      }
+      catch {
+        // 字典拉取失败不阻断登录
+      }
       GlobalToast.success('登录成功')
       uni.reLaunch({ url: '/pages/index/index' })
     }

@@ -3,6 +3,8 @@ export interface MesLot {
   lotNo?: string
   factory?: string
   productNo?: string
+  mb005?: string
+  customerId?: number
   productName?: string
   wipTime?: string
   customerOrderNo?: string
@@ -19,6 +21,7 @@ export interface MesLot {
   firstJson?: string
   closeJson?: string
   opNo?: string
+  scheduleCode?: string
   bcpArray?: string
   lpArray?: string
   wlJson?: string

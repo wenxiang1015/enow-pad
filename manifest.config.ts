@@ -11,7 +11,7 @@ import { defineManifestConfig } from '@uni-helper/vite-plugin-uni-manifest'
 
 export default defineManifestConfig({
   'name': '宜侬',
-  'appid': '__UNI__1208592',
+  'appid': '__UNI__C8090BD',
   'description': '',
   'versionName': '1.0.0',
   'versionCode': '100',
@@ -34,7 +34,11 @@ export default defineManifestConfig({
       'landscape-secondary',
     ],
     /* 模块配置 */
-    modules: {},
+    modules: {
+      Barcode: {},
+      Bluetooth: {},
+      Camera: {},
+    },
     /* 应用发布信息 */
     distribute: {
       /* android打包配置 */
@@ -55,12 +59,34 @@ export default defineManifestConfig({
           '<uses-permission android:name="android.permission.FLASHLIGHT"/>',
           '<uses-feature android:name="android.hardware.camera"/>',
           '<uses-permission android:name="android.permission.WRITE_SETTINGS"/>',
+          '<uses-permission android:name="android.permission.BLUETOOTH"/>',
+          '<uses-permission android:name="android.permission.BLUETOOTH_ADMIN"/>',
+          '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>',
+          '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>',
+          '<uses-permission android:name="android.permission.BLUETOOTH_SCAN"/>',
+          '<uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>',
         ],
       },
       /* ios打包配置 */
       ios: {},
       /* SDK配置 */
       sdkConfigs: {},
+    },
+    nativePlugins: {
+      'JCSDK-JCApiModule': {
+        __plugin_info__: {
+          name: '精臣打印机接入插件',
+          description: '精臣系列打印机打印插件',
+          platforms: 'Android,iOS',
+          url: 'https://ext.dcloud.net.cn/plugin?id=10011',
+          android_package_name: '',
+          ios_bundle_id: '',
+          isCloud: true,
+          bought: 1,
+          pid: '10011',
+          parameters: {},
+        },
+      },
     },
   },
   /* 快应用特有相关 */
