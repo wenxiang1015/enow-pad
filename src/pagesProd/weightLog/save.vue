@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import type { ApiResult } from '@/types/common/apiResult'
 import type { Options } from '@/types/common/options'
+import type { SysHrUser } from '@/types/hr/sysHrUser'
 import type { WeightEquipment, WeightEquipmentItem } from '@/types/production/weightEquipment'
 import type { WeightLog } from '@/types/production/weightLog'
-import type { SysHrUser } from '@/types/hr/sysHrUser'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
 import { useGlobalLoading } from '@/composables/useGlobalLoading'
 import { useGlobalToast } from '@/composables/useGlobalToast'
+import { resolvePageQueryId } from '@/utils/pageContext'
 import http from '@/utils/request'
 import { formatDateParam, getOptionsLabel, toDatePickerValue } from '@/utils/tools'
-import { resolvePageQueryId } from '@/utils/pageContext'
 
 interface WeightDict {
   label: string
@@ -45,8 +45,6 @@ const conclusionOptions: Options[] = [
 
 const form = reactive<WeightLog>({
   id: undefined,
-  lotNo: '',
-  lineNo: '',
   equipmentId: undefined,
   weightNo: '',
   weightValue: undefined,
@@ -73,6 +71,24 @@ const weightOptions = computed<Options[]>(() =>
       : (item.code || ''),
   })),
 )
+
+function updateWeightItemsByEquipmentId(equipmentId?: number) {
+  if (!equipmentId) {
+    weightItemList.length = 0
+    return
+  }
+  const equipment = equipmentList.find(item => item.id === equipmentId)
+  if (!equipment?.itemArray) {
+    weightItemList.length = 0
+    return
+  }
+  try {
+    weightItemList.splice(0, weightItemList.length, ...JSON.parse(equipment.itemArray))
+  }
+  catch {
+    weightItemList.length = 0
+  }
+}
 
 const equipmentPickerValue = computed({
   get: () => (form.equipmentId != null ? String(form.equipmentId) : ''),
@@ -139,17 +155,8 @@ const confirmerText = computed(() =>
 const workDateText = computed(() => formatDateParam(form.workDate) || '')
 
 const initDictArrays = () => {
-  wgArray.splice(0, wgArray.length,
-    { label: '清洁检查', value: '' },
-    { label: '气泡居中', value: '' },
-  )
-  dataArray.splice(0, dataArray.length,
-    { label: '1', value: '' },
-    { label: '2', value: '' },
-    { label: '3', value: '' },
-    { label: '4', value: '' },
-    { label: '5', value: '' },
-  )
+  wgArray.splice(0, wgArray.length, { label: '清洁检查', value: '' }, { label: '气泡居中', value: '' })
+  dataArray.splice(0, dataArray.length, { label: '1', value: '' }, { label: '2', value: '' }, { label: '3', value: '' }, { label: '4', value: '' }, { label: '5', value: '' })
 }
 
 const applyDictArray = (target: WeightDict[], parsed: WeightDict[]) => {
@@ -159,42 +166,9 @@ const applyDictArray = (target: WeightDict[], parsed: WeightDict[]) => {
   })
 }
 
-const resetForm = () => {
-  weightItemList.length = 0
-  initDictArrays()
-  Object.assign(form, {
-    id: undefined,
-    lotNo: '',
-    lineNo: '',
-    equipmentId: undefined,
-    weightNo: '',
-    weightValue: undefined,
-    workDate: '',
-    conclusion: '',
-    confirmer: '',
-    remark: '',
-  })
+function unwrapList<T>(res: T[] | ApiResult<T[]>): T[] {
+  return Array.isArray(res) ? res : res.data ?? []
 }
-
-const updateWeightItemsByEquipmentId = (equipmentId?: number) => {
-  if (!equipmentId) {
-    weightItemList.length = 0
-    return
-  }
-  const equipment = equipmentList.find(item => item.id === equipmentId)
-  if (!equipment?.itemArray) {
-    weightItemList.length = 0
-    return
-  }
-  try {
-    weightItemList.splice(0, weightItemList.length, ...JSON.parse(equipment.itemArray))
-  }
-  catch {
-    weightItemList.length = 0
-  }
-}
-
-const unwrapList = <T>(res: T[] | ApiResult<T[]>) => (Array.isArray(res) ? res : res.data ?? [])
 
 const loadEquipmentList = async () => {
   const res = await http.get<WeightEquipment[] | ApiResult<WeightEquipment[]>>(
@@ -235,8 +209,6 @@ const init = async (id: number) => {
       const data = res.data
       Object.assign(form, {
         id: data.id,
-        lotNo: data.lotNo || '',
-        lineNo: data.lineNo || '',
         equipmentId: data.equipmentId,
         weightNo: data.weightNo || '',
         weightValue: data.weightValue,
@@ -268,12 +240,6 @@ const init = async (id: number) => {
   finally {
     loading.close()
   }
-}
-
-const initItem = (lotNo: string, lineNo?: string) => {
-  resetForm()
-  form.lotNo = lotNo || ''
-  form.lineNo = lineNo || ''
 }
 
 const submit = async () => {
@@ -324,15 +290,8 @@ const bootstrapPage = async (options?: Record<string, unknown>) => {
   await loadPageData()
 
   const recordId = resolvePageQueryId(options)
-  if (recordId) {
+  if (recordId)
     await init(recordId)
-    return
-  }
-
-  const lotNo = String(options?.lotNo ?? '').trim()
-  const lineNo = String(options?.lineNo ?? '').trim()
-  if (lotNo)
-    initItem(lotNo, lineNo)
 }
 
 let eventChannel: UniApp.EventChannel | null = null
@@ -342,14 +301,12 @@ onLoad((options) => {
   const pageVm = instance?.proxy as any
   eventChannel = pageVm?.getOpenerEventChannel?.() ?? null
   eventChannel?.on('init', init)
-  eventChannel?.on('initItem', initItem)
 
   void bootstrapPage(options as Record<string, unknown>)
 })
 
 onUnload(() => {
   eventChannel?.off('init', init)
-  eventChannel?.off('initItem', initItem)
   eventChannel = null
 })
 </script>
@@ -392,12 +349,6 @@ onUnload(() => {
   />
 
   <wd-form :model="form" :title-width="110">
-    <wd-form-item title="生产批">
-      {{ form.lotNo || '-' }}
-    </wd-form-item>
-    <wd-form-item title="线号">
-      {{ form.lineNo || '-' }}
-    </wd-form-item>
     <wd-form-item
       title="称量设备"
       prop="equipmentId"
@@ -428,18 +379,24 @@ onUnload(() => {
         外观检查
       </view>
       <view v-for="item in wgArray" :key="item.label" class="check-row">
-        <text class="check-label">{{ item.label }}</text>
+        <text class="check-label">
+          {{ item.label }}
+        </text>
         <view class="check-options">
           <text
             class="check-option"
             :class="{ active: item.value === '√' }"
             @click="item.value = '√'"
-          >√</text>
+          >
+            √
+          </text>
           <text
             class="check-option"
             :class="{ active: item.value === '×' }"
             @click="item.value = '×'"
-          >×</text>
+          >
+            ×
+          </text>
         </view>
       </view>
     </view>
@@ -450,7 +407,9 @@ onUnload(() => {
       </view>
       <view class="data-grid">
         <view v-for="item in dataArray" :key="item.label" class="data-item">
-          <text class="data-label">{{ item.label }}</text>
+          <text class="data-label">
+            {{ item.label }}
+          </text>
           <wd-input v-model="item.value" type="digit" />
         </view>
       </view>

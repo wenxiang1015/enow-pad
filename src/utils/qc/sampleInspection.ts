@@ -1,5 +1,5 @@
-import type { QcSample } from '@/types/qc/sample'
 import type { Options } from '@/types/common/options'
+import type { QcSample } from '@/types/qc/sample'
 import { getOptionsLabel } from '@/utils/tools'
 
 export interface InspectionArrayItem {
@@ -53,6 +53,8 @@ export const cpStorageOptions: Options[] = [
   { label: '相对湿度35-75%', value: '1' },
   { label: '避免阳光直射', value: '2' },
 ]
+
+export const cpDefaultCcTj = '0,1,2'
 
 export function getInspectionColumnLabels(mb005?: string) {
   if (['101', '102'].includes(mb005 || '')) {

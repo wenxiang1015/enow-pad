@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/* eslint-disable ts/no-use-before-define */
 import type { ApiResult } from '@/types/common/apiResult'
 import type { Options } from '@/types/common/options'
 import type { SimpleFileItem } from '@/types/common/simpleFileItem'
@@ -7,11 +8,9 @@ import type { MesLot } from '@/types/production/mesLot'
 import type { MesLotDayLine } from '@/types/production/mesLotDayLine'
 import type { ProductionTemplate } from '@/types/production/productionTemplate'
 import type { E10Lot } from '@/types/qc/e10Lot'
-import dayjs from 'dayjs'
+import type { MesLotDayLineJsonType } from '@/utils/mesLotDayLineJson'
 import { useGlobalLoading } from '@/composables/useGlobalLoading'
 import { useGlobalToast } from '@/composables/useGlobalToast'
-import { useAuthStore } from '@/store/authStore'
-import http from '@/utils/request'
 import {
   canAuditMesLotDayLineJson,
   canEditMesLotDayLineJson,
@@ -19,12 +18,12 @@ import {
   getMesLotDayLineJsonField,
   getMesLotDayLineJsonStatus,
   MES_LOT_DAY_LINE_JSON_STATUS,
+
   parseMesLotDayLineJson,
-  type MesLotDayLineJsonType,
 } from '@/utils/mesLotDayLineJson'
+import http from '@/utils/request'
 
 const toast = useGlobalToast()
-const authStore = useAuthStore()
 definePage({
   name: 'mesLotDayLineDf',
   style: {
@@ -78,9 +77,9 @@ const form = reactive<any>({
 })
 const mesLotDayLine = reactive<MesLotDayLine>({})
 const itemArray = reactive<DfItemEntity[]>([])
-const bcpList = reactive<any[]>([])//生产批上的半成品数据(包含上下限和比重)
-const semiLotList = reactive<E10ArrivalItem[]>([])//领料半成品物料批
-const bcpArray = reactive<any[]>([])//净含量多组数据（含半成品及上下限比重）
+const bcpList = reactive<any[]>([])// 生产批上的半成品数据(包含上下限和比重)
+const semiLotList = reactive<E10ArrivalItem[]>([])// 领料半成品物料批
+const bcpArray = reactive<any[]>([])// 净含量多组数据（含半成品及上下限比重）
 const currentMesLot = reactive<MesLot>({})
 const equipmentList = reactive<any[]>([])
 const jhlTypeSegmentOptions = ['通标', '客标']
@@ -138,6 +137,22 @@ const semiLotOptions = computed(() => {
     value: String(item.lotCode ?? ''),
   }))
 })
+
+/** 首件且存在半成品净含量时，需填写半成品物料批 */
+const isBcpLotRequired = computed(() => {
+  return currentType.value === 'first'
+    && Number(currentMaterialLot.gzlCount || 0) > 0
+    && semiLotOptions.value.length > 0
+    && bcpArray.length > 0
+})
+
+const isBcpLotFilled = computed(() => {
+  if (!isBcpLotRequired.value)
+    return true
+  return bcpArray.every(item => String(item?.lotCode ?? '').trim())
+})
+
+const canAuditPass = computed(() => isBcpLotFilled.value)
 
 const currentBcpLotCode = computed({
   get: () => {
@@ -757,6 +772,10 @@ const resetLocalRejectInfo = (status: string) => {
   form.auditTime = ''
   form.rejectReason = ''
   form.conclusion = ''
+  form.opUser = ''
+  form.opTime = ''
+  form.submitUser = ''
+  form.submitTime = ''
   form.status = status
 }
 const buildTypeRequestPayload = (jsonForm: any) => {
@@ -767,6 +786,68 @@ const buildTypeRequestPayload = (jsonForm: any) => {
     [jsonKey]: JSON.stringify(jsonForm),
   }
 }
+
+/** 确认项：指定字段含关键字且检查结果为「符合」 */
+const isItemMatched = (row: DfItemEntity, keyword: string, field: 'standard' | 'label') => {
+  const text = String(row?.[field] ?? '')
+  return text.includes(keyword) && String(row?.value ?? '') === '符合'
+}
+
+/** 半成品物料批选项非空，且每组都已选择 */
+const isAllSemiLotsSelected = () => {
+  if (!semiLotOptions.value.length || !bcpArray.length)
+    return false
+  return bcpArray.every(item => String(item?.lotCode ?? '').trim() !== '')
+}
+
+const updateVerificationFlags = async (payload: Record<string, any>) => {
+  const processId = mesLotDayLine.processId
+  if (!processId)
+    return
+  const res: ApiResult<any> = await http.put('/production/verification/update', {
+    id: Number(processId),
+    ...payload,
+  })
+  if (res.code !== 200)
+    throw new Error(res.msg || '同步确认项失败')
+}
+
+/** 开线保存：检查内容含「环境」且符合 → environment=1 */
+const syncVerificationFlagsOnOpenSave = async () => {
+  if (!itemArray.some(row => isItemMatched(row, '环境', 'standard')))
+    return
+  await updateVerificationFlags({ environment: 1 })
+}
+
+/** 首件提交：根据填写结果回写生产过程确认表对应字段 */
+const syncVerificationFlagsOnFirstSubmit = async () => {
+  const payload: Record<string, any> = {}
+  let hasUpdate = false
+
+  if (itemArray.some(row => isItemMatched(row, '标样', 'standard'))) {
+    payload.referenceMaterial = 1
+    hasUpdate = true
+  }
+  if (itemArray.some(row => isItemMatched(row, '净含量', 'label'))) {
+    payload.netContentSc = 1
+    hasUpdate = true
+  }
+  if (itemArray.some(row => isItemMatched(row, '外箱与箱贴', 'label'))) {
+    payload.outerBox = 1
+    hasUpdate = true
+  }
+  if (isAllSemiLotsSelected()) {
+    payload.batchNo = 1
+    payload.codingRules = 1
+    hasUpdate = true
+  }
+
+  if (!hasUpdate)
+    return
+
+  await updateVerificationFlags(payload)
+}
+
 const saveDraft = async () => {
   if (isAuditMode.value || !canSaveDraft.value)
     return
@@ -775,16 +856,21 @@ const saveDraft = async () => {
     const payload = buildJsonPayload()
     const res: ApiResult<any> = await http.put('/production/mesLotDayLine', buildTypeRequestPayload(payload))
     if (res.code === 200) {
+      if (currentType.value === 'open') {
+        try {
+          await syncVerificationFlagsOnOpenSave()
+        }
+        catch (err: any) {
+          console.error('[开线] 同步确认项失败', err)
+          toast.error(err?.message || '保存成功，但同步确认项失败')
+          return
+        }
+      }
       resetLocalRejectInfo(MES_LOT_DAY_LINE_JSON_STATUS.DRAFT)
       currentJsonText.value = JSON.stringify(payload)
       toast.success({
         msg: '保存成功',
-        closed() {
-          uni.navigateBack().then(() => {
-            uni.$emit('refreshMesLotDay')
-            uni.$emit('refreshProcessVerification')
-          })
-        },
+        closed: leaveAfterSuccess,
       })
     }
     else {
@@ -806,16 +892,21 @@ const submitForm = async () => {
     const payload = buildJsonPayload()
     const res: ApiResult<any> = await http.put('/production/mesLotDayLine/submitType', buildTypeRequestPayload(payload))
     if (res.code === 200) {
+      if (currentType.value === 'first') {
+        try {
+          await syncVerificationFlagsOnFirstSubmit()
+        }
+        catch (err: any) {
+          console.error('[首件] 同步确认项失败', err)
+          toast.error(err?.message || '提交成功，但同步确认项失败')
+          return
+        }
+      }
       resetLocalRejectInfo(MES_LOT_DAY_LINE_JSON_STATUS.PENDING)
       currentJsonText.value = JSON.stringify(payload)
       toast.success({
         msg: '提交成功',
-        closed() {
-          uni.navigateBack().then(() => {
-            uni.$emit('refreshMesLotDay')
-            uni.$emit('refreshProcessVerification')
-          })
-        },
+        closed: leaveAfterSuccess,
       })
     }
     else {
@@ -829,12 +920,13 @@ const submitForm = async () => {
     btnLoading.value = false
   }
 }
-const submit = async () => {
-  await submitForm()
-}
 const audit = async (conclusion: string) => {
   if (!isAuditMode.value)
     return
+  if (conclusion === '符合' && !canAuditPass.value) {
+    toast.warning({ msg: '半成品物料批未填写，不可审核为符合' })
+    return
+  }
   if (conclusion === '不符合' && !form.rejectReason?.trim()) {
     toast.warning({ msg: '请填写拒绝原因' })
     return
@@ -851,12 +943,7 @@ const audit = async (conclusion: string) => {
     if (res.code === 200) {
       toast.success({
         msg: '审核成功',
-        closed() {
-          uni.navigateBack().then(() => {
-            uni.$emit('refreshMesLotDay')
-            uni.$emit('refreshProcessVerification')
-          })
-        },
+        closed: leaveAfterSuccess,
       })
     }
     else {
@@ -872,11 +959,29 @@ const audit = async (conclusion: string) => {
 }
 let eventChannel: UniApp.EventChannel | null = null
 
-onLoad(() => {
+const leaveAfterSuccess = () => {
+  uni.$emit('refreshMesLotDay')
+  uni.$emit('refreshProcessVerification')
+  uni.navigateBack({
+    fail: () => {
+      uni.reLaunch({ url: '/pagesQc/index' })
+    },
+  })
+}
+
+onLoad((query?: Record<string, string | undefined>) => {
   const instance = getCurrentInstance() as any
   const pageVm = instance?.proxy as any
   eventChannel = pageVm?.getOpenerEventChannel?.() ?? null
   eventChannel?.on('init', init)
+  // 企微驳回消息深链：pagesQc/mesLot/day/df?id=xx&type=open|first|close
+  if (query?.id && query?.type) {
+    init({
+      id: Number(query.id),
+      type: String(query.type),
+      auditFlag: false,
+    })
+  }
 })
 onUnload(() => {
   eventChannel?.off('init', init)
@@ -910,6 +1015,14 @@ onUnload(() => {
     :columns="equipmentOptions"
   />
   <view v-if="['open', 'close'].includes(currentType)">
+    <view v-if="currentType === 'open'" class="sync-tip">
+      <text class="sync-tip-title">
+        保存时将自动同步确认项：
+      </text>
+      <text class="sync-tip-item">
+        检查内容及要求含「环境」且检查结果为「符合」→ 现场环境确认
+      </text>
+    </view>
     <wd-table :data="itemArray">
       <wd-table-column
         prop="standard"
@@ -946,6 +1059,23 @@ onUnload(() => {
     </wd-table>
   </view>
   <template v-else-if="['first'].includes(currentType)">
+    <view class="sync-tip">
+      <text class="sync-tip-title">
+        提交时将自动同步确认项：
+      </text>
+      <text class="sync-tip-item">
+        1. 确认标准含「标样」且检查结果为「符合」→ 标样确认
+      </text>
+      <text class="sync-tip-item">
+        2. 确认项目含「净含量」且检查结果为「符合」→ 净含量确认
+      </text>
+      <text class="sync-tip-item">
+        3. 确认项目含「外箱与箱贴」且检查结果为「符合」→ 外箱标贴确认
+      </text>
+      <text class="sync-tip-item">
+        4. 有半成品物料批可选，且每组都已选择 → 料体批号、编码规则确认
+      </text>
+    </view>
     <wd-table :data="itemArray">
       <wd-table-column
         prop="label"
@@ -1235,7 +1365,7 @@ onUnload(() => {
   <view class="bottom-btn">
     <template v-if="isAuditMode">
       <view v-if="form.opTime" class="flex-wrapper">
-        <wd-button :loading="btnLoading" type="success" @click="audit('符合')">
+        <wd-button :loading="btnLoading" type="success" :disabled="!canAuditPass" @click="audit('符合')">
           符合
         </wd-button>
         <wd-button :loading="btnLoading" type="danger" @click="audit('不符合')">
@@ -1291,6 +1421,30 @@ onUnload(() => {
 
 .jhl-section {
   margin-top: 24rpx;
+}
+
+.sync-tip {
+  margin-bottom: 20rpx;
+  padding: 16rpx 20rpx;
+  border-radius: 12rpx;
+  background: #fff9e6;
+  border: 1rpx solid #f3e3b2;
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.sync-tip-title {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #8a6d3b;
+  line-height: 1.5;
+}
+
+.sync-tip-item {
+  font-size: 24rpx;
+  color: #8a6d3b;
+  line-height: 1.5;
 }
 
 .jhl-bcp-row {

@@ -9,16 +9,18 @@ import type {
 } from '@/types/rd/stability'
 import { onLoad } from '@dcloudio/uni-app'
 import { useGlobalToast } from '@/composables/useGlobalToast'
-import http from '@/utils/request'
 import {
+  consolidateGroupsColumnMeta,
   fillGroupColumnOk,
+  findClosestColIndex,
   findGroupByTemp,
-  getCellRecordTime,
-  getCellRecordUser,
   getCellValue,
+  getGroupColumnRecordMeta,
   parseJsonArray,
-  setCellValue,
+  parseStabilityScanPayload,
+  setGroupCellValue,
 } from '@/utils/rd/stabilityRecord'
+import http from '@/utils/request'
 
 definePage({
   name: 'rdStabilityItem',
@@ -35,6 +37,7 @@ const stabilityId = ref<number | null>(null)
 const scanTemp = ref('')
 const productName = ref('')
 const labNo = ref('')
+const startTime = ref('')
 const isCycle = ref(false)
 const groupIndex = ref(-1)
 const selectedColIndex = ref<number | null>(null)
@@ -75,14 +78,12 @@ const testItems = computed<StabilityTestItem[]>(() => matchedGroup.value?.array 
 const getItemCellValue = (item: StabilityTestItem) =>
   getCellValue(item, selectedColIndex.value)
 
-const getItemCellRecordUser = (item: StabilityTestItem) =>
-  getCellRecordUser(item, selectedColIndex.value)
-
-const getItemCellRecordTime = (item: StabilityTestItem) =>
-  getCellRecordTime(item, selectedColIndex.value)
-
 const setItemCellValue = (item: StabilityTestItem, value: string | number) =>
-  setCellValue(item, selectedColIndex.value, value)
+  setGroupCellValue(matchedGroup.value, item, selectedColIndex.value, value)
+
+const columnRecordMeta = computed(() =>
+  getGroupColumnRecordMeta(matchedGroup.value, selectedColIndex.value),
+)
 
 const fillSelectedColumnOk = () => {
   if (selectedColIndex.value === null) {
@@ -121,7 +122,7 @@ const applyMatchedGroup = (temp: string) => {
   }
 
   if (selectedColIndex.value === null || selectedColIndex.value >= activeColArray.length)
-    selectedColIndex.value = 0
+    selectedColIndex.value = findClosestColIndex(activeColArray, startTime.value)
 
   return true
 }
@@ -138,6 +139,7 @@ const loadDetail = async (id: number, temp: string) => {
     stabilityId.value = res.data.id ?? id
     productName.value = res.data.productName || ''
     labNo.value = res.data.labNo || ''
+    startTime.value = res.data.startTime || ''
     scanTemp.value = temp
 
     recordArray.length = 0
@@ -159,6 +161,8 @@ const loadDetail = async (id: number, temp: string) => {
     }
 
     applyMatchedGroup(temp)
+    const groups = isCycle.value ? cycleRecordArray : recordArray
+    consolidateGroupsColumnMeta(groups, activeColArray.length)
   }
   finally {
     pageLoading.value = false
@@ -203,17 +207,12 @@ const submit = async () => {
 }
 
 onLoad(async (options) => {
-  const id = Number(options?.id)
-  const temp = decodeURIComponent(String(options?.temp || '')).trim()
-  if (!id) {
-    toast.error('记录ID缺失')
+  const payload = parseStabilityScanPayload(options as Record<string, string | undefined>)
+  if (!payload) {
+    toast.error('缺少 id 或 temp 参数')
     return
   }
-  if (!temp) {
-    toast.error('温度参数缺失')
-    return
-  }
-  await loadDetail(id, temp)
+  await loadDetail(payload.id, payload.temp)
 })
 </script>
 
@@ -239,14 +238,26 @@ onLoad(async (options) => {
     </view>
 
     <view class="meta">
-      <text v-if="productName">产品: {{ productName }}</text>
-      <text v-if="labNo">实验室编码: {{ labNo }}</text>
-      <text v-if="scanTemp">扫码温度: {{ scanTemp }}</text>
-      <text v-if="matchedGroup?.period">检测周期: {{ matchedGroup.period }}</text>
-      <text class="hint">仅填写当前温度下各检测项目的当次结果</text>
+      <text v-if="productName">
+        产品: {{ productName }}
+      </text>
+      <text v-if="labNo">
+        实验室编码: {{ labNo }}
+      </text>
+      <text v-if="scanTemp">
+        扫码温度: {{ scanTemp }}
+      </text>
+      <text v-if="matchedGroup?.period">
+        检测周期: {{ matchedGroup.period }}
+      </text>
+      <text class="hint">
+        仅填写当前温度下各检测项目的当次结果
+      </text>
     </view>
 
-    <view v-if="pageLoading" class="empty">加载中...</view>
+    <view v-if="pageLoading" class="empty">
+      加载中...
+    </view>
     <view v-else-if="!matchedGroup" class="empty">
       未找到匹配的检测模板，请确认二维码温度与后台模板一致
     </view>
@@ -270,18 +281,18 @@ onLoad(async (options) => {
             placeholder="请输入"
             @update:model-value="setItemCellValue(item, $event)"
           />
-          <view
-            v-if="getItemCellRecordUser(item) || getItemCellRecordTime(item)"
-            class="item-meta"
-          >
-            <text v-if="getItemCellRecordUser(item)">
-              &#22635;&#20889;&#20154;: {{ getItemCellRecordUser(item) }}
-            </text>
-            <text v-if="getItemCellRecordTime(item)">
-              &#22635;&#20889;&#26102;&#38388;: {{ getItemCellRecordTime(item) }}
-            </text>
-          </view>
         </view>
+      </view>
+      <view
+        v-if="columnRecordMeta.recordUser || columnRecordMeta.recordTime"
+        class="record-meta"
+      >
+        <text v-if="columnRecordMeta.recordUser">
+          填写人: {{ columnRecordMeta.recordUser }}
+        </text>
+        <text v-if="columnRecordMeta.recordTime">
+          填写时间: {{ columnRecordMeta.recordTime }}
+        </text>
       </view>
     </view>
 
@@ -369,11 +380,14 @@ onLoad(async (options) => {
   min-width: 0;
 }
 
-.item-meta {
+.record-meta {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  margin-top: 6px;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--wot-color-white, #fff);
   color: var(--wot-text-secondary, #999);
   font-size: 12px;
 }

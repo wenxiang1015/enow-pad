@@ -24,10 +24,6 @@ const dataArray = ref<WeightLog[]>([])
 const queryParams = reactive({
   pageNum: 1,
   pageSize: 10,
-  lineNo: '',
-  lotNo: '',
-  productNo: '',
-  productName: '',
   weightNo: '',
   conclusion: '',
 })
@@ -57,10 +53,6 @@ const handleQuery = async () => {
 }
 
 const resetQuery = async () => {
-  queryParams.lineNo = ''
-  queryParams.lotNo = ''
-  queryParams.productNo = ''
-  queryParams.productName = ''
   queryParams.weightNo = ''
   queryParams.conclusion = ''
   await handleQuery()
@@ -136,18 +128,6 @@ onPullDownRefresh(handleRefresh)
   </view>
 
   <wd-form v-if="showSearch" :model="queryParams" :title-width="110">
-    <wd-form-item title="线号">
-      <wd-input v-model="queryParams.lineNo" placeholder="请输入线号" />
-    </wd-form-item>
-    <wd-form-item title="生产批">
-      <wd-input v-model="queryParams.lotNo" placeholder="请输入生产批" />
-    </wd-form-item>
-    <wd-form-item title="品号">
-      <wd-input v-model="queryParams.productNo" placeholder="请输入品号" />
-    </wd-form-item>
-    <wd-form-item title="品名">
-      <wd-input v-model="queryParams.productName" placeholder="请输入品名" />
-    </wd-form-item>
     <wd-form-item title="码码编号">
       <wd-input v-model="queryParams.weightNo" placeholder="请输入码码编号" />
     </wd-form-item>
@@ -165,10 +145,6 @@ onPullDownRefresh(handleRefresh)
   </wd-form>
 
   <wd-table :data="dataArray">
-    <wd-table-column prop="lineNo" label="线号" fixed align="center" :width="100" />
-    <wd-table-column prop="lotNo" label="生产批" fixed align="center" :width="220" />
-    <wd-table-column prop="productNo" label="品号" fixed align="center" :width="120" />
-    <wd-table-column prop="productName" label="品名" fixed align="center" :width="320" />
     <wd-table-column prop="equipmentId" label="设备主键" align="center" :width="90" />
     <wd-table-column prop="weightNo" label="码码编号" align="center" :width="100" />
     <wd-table-column prop="weightValue" label="码码重量" align="center" :width="90" />

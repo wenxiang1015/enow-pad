@@ -41,7 +41,7 @@ const isOssUrl = (url?: string) => {
   const value = url.trim()
   if (!value)
     return false
-  if (/^(blob:|file:|data:)/i.test(value))
+  if (/^(?:blob:|file:|data:)/i.test(value))
     return false
   return /^https?:\/\//i.test(value)
 }
@@ -127,11 +127,16 @@ watch(
 )
 
 const uploadMethod = async (file: any, formData: Record<string, any>, options: any) => {
+  const mergedHeaders: Record<string, string> = {
+    ...props.headers,
+    ...(options.header || {}),
+  }
+  // uni.uploadFile 必须由运行时自动设置 multipart boundary，禁止外部 Content-Type
+  delete mergedHeaders['Content-Type']
+  delete mergedHeaders['content-type']
+
   const extra: UploadExtraConfig = {
-    headers: {
-      ...props.headers,
-      ...(options.header || {}),
-    },
+    headers: mergedHeaders,
     formData: {
       ...props.formData,
       ...(formData || {}),

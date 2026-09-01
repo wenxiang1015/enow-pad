@@ -4,19 +4,26 @@ import type { Options } from '@/types/common/options'
 import type { TableData } from '@/types/common/tableData'
 import type { MesLot } from '@/types/production/mesLot'
 import type { ProductionProcessVerification } from '@/types/production/processVerification'
-import dayjs from 'dayjs'
+import type { MesLotDayLineJsonType } from '@/utils/mesLotDayLineJson'
 import { onLoad, onPullDownRefresh, onUnload } from '@dcloudio/uni-app'
+import dayjs from 'dayjs'
 import { useGlobalToast } from '@/composables/useGlobalToast'
-import http from '@/utils/request'
-import { formatDateParam, getOptionsLabel } from '@/utils/tools'
-
 import {
   canCancelSubmitMesLotDayLineJson,
   getMesLotDayLineJsonStatus,
   MES_LOT_DAY_LINE_JSON_STATUS,
+
   parseMesLotDayLineJson,
-  type MesLotDayLineJsonType,
 } from '@/utils/mesLotDayLineJson'
+import { hasMaintainedInspectionArray } from '@/utils/mesLotInspectionArray'
+
+import http from '@/utils/request'
+import { formatDateParam, getOptionsLabel } from '@/utils/tools'
+
+interface BcpBasicItem {
+  lotCode?: string
+  itemCode?: string
+}
 
 definePage({
   name: 'mesLotProcessVerification',
@@ -92,6 +99,29 @@ const formatShift = (value?: number | string) => {
   return '-'
 }
 
+const formatBcpArrayText = (value?: string) => {
+  if (!value)
+    return ''
+  try {
+    const list = JSON.parse(value) as BcpBasicItem[]
+    if (!Array.isArray(list) || !list.length)
+      return ''
+    return list
+      .map((item) => {
+        const itemCode = item.itemCode || ''
+        const lotCode = item.lotCode || ''
+        if (itemCode && lotCode)
+          return `${itemCode}(${lotCode})`
+        return itemCode || lotCode || ''
+      })
+      .filter(Boolean)
+      .join('\n')
+  }
+  catch {
+    return ''
+  }
+}
+
 const ensureMesLot = async (lotNo?: string): Promise<MesLot | null> => {
   const key = String(lotNo ?? '').trim()
   if (!key)
@@ -149,14 +179,16 @@ const navigateToMaterial = async (item: ProductionProcessVerification) => {
   })
 }
 
-const navigateToWeightLog = async (item: ProductionProcessVerification) => {
-  const mesLot = await requireMesLot(item)
-  if (!mesLot)
+const navigateToInspectionArray = (item: ProductionProcessVerification) => {
+  const dayLineId = item.mesLotDayLineId
+  if (!dayLineId) {
+    toast.error('未找到排班信息')
     return
+  }
   uni.navigateTo({
-    url: '/pagesProd/weightLog/list',
+    url: '/pagesProd/mesLot/inspectionArray',
     success: (res) => {
-      res.eventChannel.emit('init', mesLot.id, item.equipmentNo)
+      res.eventChannel.emit('init', dayLineId)
     },
   })
 }
@@ -227,6 +259,23 @@ const showJsonRejectDetail = async (item: ProductionProcessVerification, type: M
   })
   if (modalRes.confirm)
     await navigateToJson(item, type)
+}
+
+const getList = async () => {
+  btnLoading.value = true
+  try {
+    const params: Record<string, unknown> = {
+      ...queryParams,
+      shift: queryParams.shift === '' ? undefined : Number(queryParams.shift),
+    }
+    const res = await http.get<TableData<ProductionProcessVerification>>('/production/verification/list', params)
+    dataArray.length = 0
+    dataArray.push(...(res?.rows || []))
+    total.value = res?.total || 0
+  }
+  finally {
+    btnLoading.value = false
+  }
 }
 
 const cancelJsonSubmit = async (item: ProductionProcessVerification, type: MesLotDayLineJsonType) => {
@@ -333,32 +382,31 @@ const handleDelete = async (row: ProductionProcessVerification) => {
   }
 }
 
-const navigateToInspection = (item: ProductionProcessVerification) => {
+const navigateToInspection = async (item: ProductionProcessVerification) => {
   if (!item.id)
     return
+  const dayLineId = item.mesLotDayLineId
+  if (!dayLineId) {
+    toast.error('未找到排班信息')
+    return
+  }
+  try {
+    const res = await http.get<ApiResult<{ inspectionArray?: string }>>(`/production/mesLotDayLine/${dayLineId}`)
+    if (res.code !== 200 || !hasMaintainedInspectionArray(res.data?.inspectionArray)) {
+      toast.error('请先维护检验项目')
+      return
+    }
+  }
+  catch {
+    toast.error('检验项目校验失败')
+    return
+  }
   uni.navigateTo({
     url: `/pagesProd/mesLot/inspection/index?id=${item.id}`,
     success: (res) => {
       res.eventChannel.emit('init', item)
     },
   })
-}
-
-const getList = async () => {
-  btnLoading.value = true
-  try {
-    const params: Record<string, unknown> = {
-      ...queryParams,
-      shift: queryParams.shift === '' ? undefined : Number(queryParams.shift),
-    }
-    const res = await http.get<TableData<ProductionProcessVerification>>('/production/verification/list', params)
-    dataArray.length = 0
-    dataArray.push(...(res?.rows || []))
-    total.value = res?.total || 0
-  }
-  finally {
-    btnLoading.value = false
-  }
 }
 
 const handleQuery = async () => {
@@ -427,13 +475,9 @@ onPullDownRefresh(handleRefresh)
     </wd-button>
     <view class="show_search_actions">
       <wd-button size="small" plain @click="navigateToSave()">
-        
-        
         新增
       </wd-button>
       <wd-button size="small" :loading="btnLoading" @click="handleQuery">
-        
-        
         刷新
       </wd-button>
     </view>
@@ -475,13 +519,9 @@ onPullDownRefresh(handleRefresh)
     <view class="filter-actions">
       <view>
         <wd-button size="small" @click="resetQuery">
-          
-          
           重置
         </wd-button>
         <wd-button size="small" @click="handleQuery">
-          
-          
           查询
         </wd-button>
       </view>
@@ -504,6 +544,14 @@ onPullDownRefresh(handleRefresh)
         {{ formatShift(row.shift) }}
       </template>
     </wd-table-column>
+    <wd-table-column prop="opNo" label="作业站" align="center" :width="80" />
+    <wd-table-column prop="bcpArray" label="半成品物料批" align="center" :width="200">
+      <template #value="{ row }">
+        <view class="bcp-array-cell">
+          <text>{{ formatBcpArrayText(row.bcpArray) || '-' }}</text>
+        </view>
+      </template>
+    </wd-table-column>
     <wd-table-column prop="netContent" label="净含量" align="center" :width="120" />
     <wd-table-column prop="standardCapacity" label="标准产能" align="center" :width="100" />
     <wd-table-column prop="standardNums" label="标准人数" align="center" :width="100" />
@@ -521,7 +569,9 @@ onPullDownRefresh(handleRefresh)
         >
           <wd-icon name="menu-unfold" color="#6b5bd4" size="20px" />
         </view>
-        <text v-else>-</text>
+        <text v-else>
+          -
+        </text>
       </template>
     </wd-table-column>
     <wd-table-column prop="id" label="设备点检" align="center" :width="90">
@@ -544,11 +594,11 @@ onPullDownRefresh(handleRefresh)
         </view>
       </template>
     </wd-table-column>
-    <wd-table-column prop="id" label="称量校准" align="center" :width="90">
+    <wd-table-column prop="id" label="检验项目" align="center" :width="90">
       <template #value="{ row: item }">
         <view
           class="table-op-btn table-op-btn-inspection"
-          @click="navigateToWeightLog(item)"
+          @click="navigateToInspectionArray(item)"
         >
           <wd-icon name="menu-unfold" color="#4b8f86" size="20px" />
         </view>
@@ -563,7 +613,9 @@ onPullDownRefresh(handleRefresh)
         >
           <wd-icon name="menu-unfold" color="#6b5bd4" size="20px" />
         </view>
-        <text v-else>-</text>
+        <text v-else>
+          -
+        </text>
       </template>
     </wd-table-column>
     <wd-table-column prop="id" label="取样" align="center" :width="80">
@@ -602,7 +654,9 @@ onPullDownRefresh(handleRefresh)
             </wd-button>
           </template>
         </view>
-        <text v-else>-</text>
+        <text v-else>
+          -
+        </text>
       </template>
     </wd-table-column>
     <wd-table-column prop="firstJson" label="首件" align="center" :width="120">
@@ -627,7 +681,9 @@ onPullDownRefresh(handleRefresh)
             </wd-button>
           </template>
         </view>
-        <text v-else>-</text>
+        <text v-else>
+          -
+        </text>
       </template>
     </wd-table-column>
     <wd-table-column prop="closeJson" label="清线" align="center" :width="120">
@@ -652,7 +708,9 @@ onPullDownRefresh(handleRefresh)
             </wd-button>
           </template>
         </view>
-        <text v-else>-</text>
+        <text v-else>
+          -
+        </text>
       </template>
     </wd-table-column>
     <wd-table-column prop="id" label="清洁消毒" align="center" :width="90">
@@ -671,7 +729,9 @@ onPullDownRefresh(handleRefresh)
         >
           <wd-icon name="menu-unfold" color="#6b5bd4" size="20px" />
         </view>
-        <text v-else>-</text>
+        <text v-else>
+          -
+        </text>
       </template>
     </wd-table-column>
     <wd-table-column prop="id" label="操作" align="center" fixed :width="100">
@@ -693,7 +753,6 @@ onPullDownRefresh(handleRefresh)
     :total="total"
     @change="pageChange"
   />
-
 </template>
 
 <style lang="scss" scoped>
@@ -757,5 +816,12 @@ onPullDownRefresh(handleRefresh)
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+.bcp-array-cell {
+  white-space: pre-line;
+  line-height: 1.6;
+  font-size: 24rpx;
+  word-break: break-all;
 }
 </style>

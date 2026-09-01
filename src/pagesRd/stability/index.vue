@@ -4,6 +4,7 @@ import type { TableData } from '@/types/common/tableData'
 import type { Stability } from '@/types/rd/stability'
 import { onLoad, onPullDownRefresh, onUnload } from '@dcloudio/uni-app'
 import { useGlobalToast } from '@/composables/useGlobalToast'
+import { parseStabilityScanPayload } from '@/utils/rd/stabilityRecord'
 import http from '@/utils/request'
 import { navTo } from '@/utils/tools'
 
@@ -24,6 +25,7 @@ const dataArray = reactive<Stability[]>([])
 const queryParams = reactive({
   pageNum: 1,
   pageSize: 10,
+  id: '' as string | number,
   customerName: '' as string | number,
   stabilityCode: '',
   labNo: '',
@@ -96,6 +98,10 @@ const getList = async () => {
     const params = { ...queryParams } as Record<string, unknown>
     if (params.customerName === '')
       delete params.customerName
+    if (params.id === '' || params.id === null || params.id === undefined)
+      delete params.id
+    else
+      params.id = Number(params.id)
     const listRes = await http.get('/rd/stability/listByDept', params) as TableData<Stability>
     dataArray.length = 0
     dataArray.push(...(listRes?.rows || []))
@@ -112,6 +118,7 @@ const handleQuery = async () => {
 }
 
 const resetQuery = async () => {
+  queryParams.id = ''
   queryParams.customerName = ''
   queryParams.stabilityCode = ''
   queryParams.labNo = ''
@@ -145,19 +152,13 @@ const handleScan = async () => {
       toast.error('未识别到二维码内容')
       return
     }
-    let parsed: { id?: number, temp?: string }
-    try {
-      parsed = JSON.parse(raw)
-    }
-    catch {
+    const parsed = parseStabilityScanPayload(raw)
+    if (!parsed) {
       toast.error('二维码格式不正确')
       return
     }
-    if (!parsed.id || !parsed.temp) {
-      toast.error('二维码缺少 id 或 temp')
-      return
-    }
-    navTo(`/pagesRd/stability/item?id=${parsed.id}&temp=${encodeURIComponent(parsed.temp)}`)
+    // 扫码只取稳定性记录 id，忽略温度，进入按日期列填写页
+    navTo(`/pagesRd/stability/record?id=${parsed.id}`)
   }
   catch (error: unknown) {
     const errMsg = (error as { errMsg?: string })?.errMsg || ''
@@ -199,6 +200,9 @@ onPullDownRefresh(async () => {
     </view>
 
     <wd-form v-if="showSearch" :model="queryParams" :title-width="100">
+      <wd-form-item title="编号">
+        <wd-input v-model="queryParams.id" type="number" clearable />
+      </wd-form-item>
       <wd-form-item
         title="工厂"
         :value="optionLabel(factoryOptions, queryParams.customerName)"
@@ -234,6 +238,7 @@ onPullDownRefresh(async () => {
     </wd-form>
 
     <AppTable :data="dataArray">
+      <wd-table-column prop="id" label="编号" align="center" :width="80" />
       <wd-table-column prop="customerName" label="工厂" align="center" :width="80">
         <template #value="{ row }">
           {{ optionLabel(factoryOptions, row.customerName) }}
@@ -256,9 +261,15 @@ onPullDownRefresh(async () => {
       <wd-table-column prop="stabilityNo" label="组号" align="center" :width="80" />
       <wd-table-column prop="submitOrNote" label="是否递交实物测试" align="center" :width="150">
         <template #value="{ row }">
-          <text v-if="row.submitOrNote === 0" class="text-yes">是</text>
-          <text v-else-if="row.submitOrNote === 1" class="text-no">否</text>
-          <text v-else>-</text>
+          <text v-if="row.submitOrNote === 0" class="text-yes">
+            是
+          </text>
+          <text v-else-if="row.submitOrNote === 1" class="text-no">
+            否
+          </text>
+          <text v-else>
+            -
+          </text>
         </template>
       </wd-table-column>
       <wd-table-column prop="similarFormula" label="相似配方" :width="150" />
@@ -312,7 +323,7 @@ onPullDownRefresh(async () => {
       </wd-table-column>
       <AppTableActionsColumn :width="100">
         <template #default="{ row }">
-          <wd-button size="small" v-if="row.recordArray" icon="ordered-list" @click="handleRecords(row)" />
+          <wd-button v-if="row.recordArray" size="small" icon="ordered-list" @click="handleRecords(row)" />
         </template>
       </AppTableActionsColumn>
     </AppTable>

@@ -1,5 +1,17 @@
 /// <reference types="vite/client" />
 
+interface ImportMetaEnv {
+  readonly VITE_API_BASE_URL: string
+  readonly VITE_ENV_NAME: string
+  readonly VITE_ENABLE_MOCK?: string
+  readonly VITE_ENOW_APP_ID: string
+  readonly VITE_ENOW_APP_SECRET: string
+}
+
+interface ImportMeta {
+  readonly env: ImportMetaEnv
+}
+
 declare global {
   interface EnowPrinterDevice {
     name: string
@@ -19,7 +31,7 @@ declare global {
     print?: (
       template: string,
       data: Record<string, unknown>,
-      options?: Record<string, unknown>
+      options?: Record<string, unknown>,
     ) => Promise<void>
     startJob?: (options?: Record<string, unknown>) => Promise<void>
     initDrawingBoard?: (options: Record<string, unknown>) => Promise<void>

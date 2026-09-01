@@ -6,8 +6,13 @@ export interface QcMaterialTesting {
   projectNo?: string
   orderId?: number
   orderCode?: string
+  /** 0=项目三级订单 1=物料测试申请 */
+  resourceType?: string
+  formId?: number
+  formName?: string
   labCode?: string
   productName?: string
+  qrCode?: string
   standardType?: string
   startDate?: string
   endDate?: string
@@ -68,6 +73,8 @@ export interface QcMaterialTestBcItem {
 
 export interface QcMaterialTestColItem {
   label?: string
+  recordUser?: string | null
+  recordTime?: string | null
 }
 
 export interface QcMaterialTestXrxObsItem {

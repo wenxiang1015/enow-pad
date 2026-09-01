@@ -19,8 +19,6 @@ const btnLoading = ref(false)
 const showSearch = ref(false)
 const total = ref(0)
 const dataArray = ref<WeightLog[]>([])
-const currentLotNo = ref('')
-const currentLineNo = ref('')
 
 const queryParams = reactive({
   pageNum: 1,
@@ -28,11 +26,6 @@ const queryParams = reactive({
   weightNo: '',
   conclusion: '',
 })
-
-const contextDisplay = computed(() => ({
-  lotNo: currentLotNo.value || '-',
-  lineNo: currentLineNo.value || '-',
-}))
 
 const formatDate = (value?: string) => {
   if (!value)
@@ -44,29 +37,9 @@ const formatDate = (value?: string) => {
 const getList = async () => {
   btnLoading.value = true
   try {
-    const params: Record<string, unknown> = { ...queryParams }
-    if (currentLotNo.value)
-      params.lotNo = currentLotNo.value
-    if (currentLineNo.value)
-      params.lineNo = currentLineNo.value
-    const res = await http.get<TableData<WeightLog>>('/production/weightLog/list', params)
+    const res = await http.get<TableData<WeightLog>>('/production/weightLog/list', { ...queryParams })
     dataArray.value = res?.rows ?? []
     total.value = res?.total ?? 0
-  }
-  finally {
-    btnLoading.value = false
-  }
-}
-
-const init = async (mesLotId: number, lineNo?: string) => {
-  btnLoading.value = true
-  try {
-    currentLineNo.value = lineNo || ''
-    const res = await http.get<ApiResult<{ lotNo?: string }>>(`/production/mesLot/${mesLotId}`)
-    if (res.code === 200 && res.data) {
-      currentLotNo.value = res.data.lotNo || ''
-      await getList()
-    }
   }
   finally {
     btnLoading.value = false
@@ -99,13 +72,7 @@ const navigateToSave = (row?: WeightLog) => {
     })
     return
   }
-  uni.navigateTo({
-    url: `/pagesProd/weightLog/save?lotNo=${encodeURIComponent(currentLotNo.value)}&lineNo=${encodeURIComponent(currentLineNo.value)}`,
-    success: (res) => {
-      if (currentLotNo.value)
-        res.eventChannel.emit('initItem', currentLotNo.value, currentLineNo.value)
-    },
-  })
+  uni.navigateTo({ url: '/pagesProd/weightLog/save' })
 }
 
 const handleDelete = async (row: WeightLog) => {
@@ -134,40 +101,17 @@ const handleDelete = async (row: WeightLog) => {
   }
 }
 
-let eventChannel: UniApp.EventChannel | null = null
-
 onLoad(() => {
   uni.$on('refreshWeightLog', getList)
-  const instance = getCurrentInstance() as any
-  const pageVm = instance?.proxy as any
-  eventChannel = pageVm?.getOpenerEventChannel?.() ?? null
-  eventChannel?.on('init', init)
-
-  setTimeout(() => {
-    if (!currentLotNo.value)
-      void getList()
-  }, 0)
+  void getList()
 })
 
 onUnload(() => {
   uni.$off('refreshWeightLog', getList)
-  eventChannel?.off('init', init)
-  eventChannel = null
 })
 </script>
 
 <template>
-  <view v-if="currentLotNo" class="context-card">
-    <view class="context-row">
-      <text class="context-label">生产批</text>
-      <text class="context-value">{{ contextDisplay.lotNo }}</text>
-    </view>
-    <view class="context-row">
-      <text class="context-label">线号</text>
-      <text class="context-value">{{ contextDisplay.lineNo }}</text>
-    </view>
-  </view>
-
   <view class="show_search_row">
     <wd-button size="small" plain @click="showSearch = !showSearch">
       {{ showSearch ? '收起筛选' : '展开筛选' }}
@@ -200,8 +144,6 @@ onUnload(() => {
   </wd-form>
 
   <wd-table :data="dataArray">
-    <wd-table-column prop="lotNo" label="生产批" align="center" :width="100" />
-    <wd-table-column prop="lineNo" label="线号" align="center" :width="90" />
     <wd-table-column prop="equipmentId" label="设备主键" align="center" :width="90" />
     <wd-table-column prop="weightNo" label="码码编号" align="center" :width="100" />
     <wd-table-column prop="weightValue" label="码码重量" align="center" :width="90" />
@@ -228,32 +170,6 @@ onUnload(() => {
 </template>
 
 <style lang="scss" scoped>
-.context-card {
-  margin-bottom: 20rpx;
-  padding: 20rpx 24rpx;
-  border-radius: 12rpx;
-  background: var(--wot-bg-card, #fff);
-}
-
-.context-row {
-  display: flex;
-  align-items: center;
-  gap: 16rpx;
-  line-height: 1.8;
-}
-
-.context-label {
-  flex-shrink: 0;
-  min-width: 120rpx;
-  color: var(--wot-text-secondary, #969799);
-}
-
-.context-value {
-  flex: 1;
-  color: var(--wot-text-primary, #323233);
-  word-break: break-all;
-}
-
 .show_search_row {
   display: flex;
   align-items: center;

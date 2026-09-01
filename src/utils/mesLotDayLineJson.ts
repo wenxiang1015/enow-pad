@@ -30,20 +30,12 @@ export const parseMesLotDayLineJson = (value?: string): MesLotDayLineJsonValue |
   }
 }
 
-/** 解析 JSON 审核状态（兼容旧数据） */
+/** 仅认 status 字段；无 status 一律视为未提交 */
 export const getMesLotDayLineJsonStatus = (value?: string): string => {
   const json = parseMesLotDayLineJson(value)
-  if (!json)
+  if (!json?.status)
     return MES_LOT_DAY_LINE_JSON_STATUS.DRAFT
-  if (json.status !== undefined && json.status !== null && json.status !== '')
-    return String(json.status)
-  if (json.conclusion === '符合')
-    return MES_LOT_DAY_LINE_JSON_STATUS.PASS
-  if (json.conclusion === '不符合')
-    return MES_LOT_DAY_LINE_JSON_STATUS.REJECT
-  if (json.opTime)
-    return MES_LOT_DAY_LINE_JSON_STATUS.PENDING
-  return MES_LOT_DAY_LINE_JSON_STATUS.DRAFT
+  return String(json.status)
 }
 
 export const getMesLotDayLineJsonConclusion = (value?: string): string => {
@@ -54,13 +46,17 @@ export const getMesLotDayLineJsonRejectReason = (value?: string): string => {
   return parseMesLotDayLineJson(value)?.rejectReason || ''
 }
 
-/** 清除修改后残留的审核/驳回信息，便于重新填写状态 */
+/** 清理审核/提交相关旧属性（保存草稿前调用） */
 export const clearMesLotDayLineJsonRejectInfo = <T extends MesLotDayLineJsonValue>(json: T): T => {
   const result = { ...json }
   delete result.conclusion
   delete result.auditUser
   delete result.auditTime
   delete result.rejectReason
+  delete result.opUser
+  delete result.opTime
+  delete result.submitUser
+  delete result.submitTime
   delete result.status
   return result
 }

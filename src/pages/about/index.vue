@@ -18,7 +18,7 @@ const logOut = () => {
     content: '确定要退出登录吗？',
     success: async (res) => {
       if (res.confirm) {
-        authStore.clearSession()
+        await authStore.logout()
         clearDictData()
         uni.reLaunch({ url: '/pages/login' })
       }

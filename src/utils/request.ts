@@ -1,5 +1,6 @@
 import type { RequestBody } from 'alova'
 import { alovaInstance } from '@/api/core/instance'
+import { buildEnowSignHeaders, isEnowSignErrorMessage, resolveSignPath } from '@/utils/sign'
 
 /** Optional settings aligned with enow-app luch-request usage */
 export interface HttpExtraConfig {
@@ -30,9 +31,13 @@ function applyAuth(headers: Record<string, string>) {
   }
 }
 
-function buildHeaders(extra?: HttpExtraConfig) {
+function buildHeaders(extra?: HttpExtraConfig, signUrl?: string) {
   const headers: Record<string, string> = { ...extra?.headers }
   applyAuth(headers)
+  // upload 走 uni.uploadFile，需单独补签名（body 按 multipart 为空）
+  if (signUrl) {
+    Object.assign(headers, buildEnowSignHeaders('POST', signUrl, '', ''))
+  }
   return headers
 }
 
@@ -116,17 +121,33 @@ export const http = {
   upload<T = unknown>(url: string, filePath: string, name = 'file', extra?: UploadExtraConfig): Promise<T> {
     return withLoading(extra?.skipLoading, async () => {
       return await new Promise<T>((resolve, reject) => {
-        const header: Record<string, string> = buildHeaders(extra)
+        // multipart 验签 body 固定为空；签名路径须为 /api/...，且不能手动带 Content-Type
+        const signPath = resolveSignPath(url)
+        const header: Record<string, string> = buildHeaders(extra, signPath)
+        delete header['Content-Type']
+        delete header['content-type']
+
+        const formData = extra?.formData
+        const hasFormData = !!formData && Object.keys(formData).length > 0
+
         const task = uni.uploadFile({
-          url: `${import.meta.env.VITE_API_BASE_URL}${url}`,
+          url: `${import.meta.env.VITE_API_BASE_URL}${url.startsWith('/') ? url : `/${url}`}`,
           filePath,
           name,
           header,
-          formData: extra?.formData,
+          ...(hasFormData ? { formData } : {}),
           timeout: extra?.timeout ?? 30000,
           success: (res) => {
             try {
               const data = typeof res.data === 'string' ? JSON.parse(res.data) : res.data
+              const biz = data as { code?: number, msg?: string }
+              if (biz && typeof biz.code === 'number' && biz.code !== 200 && isEnowSignErrorMessage(biz.msg)) {
+                uni.showModal({
+                  title: '安全校验失败',
+                  content: biz.msg || '请求签名校验失败',
+                  showCancel: false,
+                })
+              }
               resolve(data as T)
             }
             catch {

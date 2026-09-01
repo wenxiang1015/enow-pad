@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
+import { getInfoApi, loginApi, logoutApi } from '@/api/auth'
 
-/** Minimal user payload from /user/login */
+/** User payload from /getInfo */
 export interface AuthUser {
   userId?: number
   userName?: string
@@ -24,6 +25,35 @@ export const useAuthStore = defineStore('auth', {
       this.user = payload.user
       this.perms = payload.perms
       this.roles = payload.roles
+    },
+    async login(form: { userName: string, password: string, code?: string, uuid?: string }) {
+      const token = await loginApi({
+        username: form.userName.trim(),
+        password: form.password,
+        code: form.code,
+        uuid: form.uuid,
+        loginType: 'app',
+      })
+      this.token = token
+      const profile = await getInfoApi(token)
+      this.setSession({
+        token,
+        user: profile.user,
+        perms: profile.permissions,
+        roles: profile.roles,
+      })
+      return profile
+    },
+    async logout() {
+      if (this.token) {
+        try {
+          await logoutApi(this.token)
+        }
+        catch {
+          // 本地会话仍应清除
+        }
+      }
+      this.clearSession()
     },
     clearSession() {
       this.token = undefined

@@ -9,6 +9,7 @@
 import type { Method } from 'alova'
 import router from '@/router'
 import { useAuthStore } from '@/store/authStore'
+import { isEnowSignErrorMessage } from '@/utils/sign'
 
 // Custom error class for API errors
 export class ApiError extends Error {
@@ -64,6 +65,12 @@ export async function handleAlovaResponse(
   // Log response in development
   if (import.meta.env.MODE === 'development') {
     console.log('[Alova Response]', json)
+  }
+
+  // 验签失败（HTTP 仍可能为 200，业务 code 非 200）
+  if (typeof json?.code === 'number' && json.code !== 200 && isEnowSignErrorMessage(json.msg)) {
+    globalToast.error(json.msg || '请求签名校验失败')
+    throw new ApiError(json.msg || '请求签名校验失败', json.code, json)
   }
 
   // Return data for successful responses

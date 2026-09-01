@@ -1,12 +1,25 @@
 <script setup lang="ts">
 import type { ApiResult } from '@/types/common/apiResult'
-import type { ProductionInspection } from '@/types/production/productionInspection'
+import type { MesLotDayLine } from '@/types/production/mesLotDayLine'
 import type { ProductionProcessVerification } from '@/types/production/processVerification'
+import type { ProductionInspection } from '@/types/production/productionInspection'
+import type { InspectionStandardItem, ProductionInspectionItem } from '@/utils/mesLotInspectionArray'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
+import { useGlobalLoading } from '@/composables/useGlobalLoading'
 import { useGlobalToast } from '@/composables/useGlobalToast'
 import { useAuthStore } from '@/store/authStore'
-import http from '@/utils/request'
+import {
+  buildProductionInspectionItems,
+  formatBcpLotCodes,
+  formatShiftText,
+
+  parseInspectionArrayRaw,
+  parseProductionInspectionItemArray,
+
+} from '@/utils/mesLotInspectionArray'
 import { resolvePageQueryId, resolvePageQueryParam } from '@/utils/pageContext'
+import http from '@/utils/request'
+import { formatDateParam } from '@/utils/tools'
 
 definePage({
   name: 'mesLotProductionInspectionSave',
@@ -16,9 +29,9 @@ definePage({
 })
 
 const toast = useGlobalToast()
+const loading = useGlobalLoading()
 const authStore = useAuthStore()
 const btnLoading = ref(false)
-const isViewMode = ref(false)
 
 const form = reactive<ProductionInspection>({
   id: undefined,
@@ -31,6 +44,22 @@ const form = reactive<ProductionInspection>({
   createBy: '',
   remark: '',
 })
+
+const dayLine = reactive<Partial<MesLotDayLine>>({})
+const itemArray = ref<ProductionInspectionItem[]>([])
+const standardItems = ref<InspectionStandardItem[]>([])
+
+const headerDisplay = computed(() => ({
+  lotNo: form.lotNo || '-',
+  lineNo: dayLine.lineNo || form.equipmentNo || '-',
+  batchNumber: form.batchNumber || dayLine.lotCode || '-',
+  workDate: formatDateParam(dayLine.workDate) || '-',
+  shift: formatShiftText(dayLine.sailings),
+  customerName: dayLine.customerName || '-',
+  itemCode: form.itemCode || '-',
+  itemName: form.itemName || '-',
+  bcpLotCodes: formatBcpLotCodes(dayLine.bcpArray) || '-',
+}))
 
 const applyVerificationContext = (item: ProductionProcessVerification) => {
   const nickName = String(authStore.user?.nickName ?? '').trim()
@@ -45,17 +74,17 @@ const applyVerificationContext = (item: ProductionProcessVerification) => {
     createBy: nickName,
     remark: '',
   })
-  isViewMode.value = false
 }
 
-const initById = async (id: number) => {
-  const res = await http.get<ApiResult<ProductionInspection>>(`/sc/productionInspection/${id}`)
-  if (res.code !== 200 || !res.data) {
-    toast.error('加载巡检记录失败')
+const loadDayLine = async (dayLineId?: number) => {
+  if (!dayLineId)
     return
+  const res = await http.get<ApiResult<MesLotDayLine>>(`/production/mesLotDayLine/${dayLineId}`)
+  if (res.code === 200 && res.data) {
+    Object.assign(dayLine, res.data)
+    standardItems.value = parseInspectionArrayRaw(res.data.inspectionArray)
+    itemArray.value = buildProductionInspectionItems(standardItems.value)
   }
-  Object.assign(form, res.data)
-  isViewMode.value = false
 }
 
 const initItem = async (item: ProductionProcessVerification) => {
@@ -63,33 +92,49 @@ const initItem = async (item: ProductionProcessVerification) => {
     toast.error('缺少生产过程确认记录')
     return
   }
-  if (!item.equipmentNo || !item.lotNo || !item.batchNumber) {
-    toast.error('记录信息不完整')
-    return
-  }
   applyVerificationContext(item)
+  loading.loading('加载中...')
+  try {
+    await loadDayLine(item.mesLotDayLineId)
+    if (!standardItems.value.length) {
+      toast.error('请先维护检验项目')
+      setTimeout(() => uni.navigateBack(), 800)
+    }
+  }
+  finally {
+    loading.close()
+  }
+}
+
+const initById = async (id: number) => {
+  loading.loading('加载中...')
+  try {
+    const res = await http.get<ApiResult<ProductionInspection>>(`/sc/productionInspection/${id}`)
+    if (res.code !== 200 || !res.data) {
+      toast.error('加载巡检记录失败')
+      return
+    }
+    Object.assign(form, res.data)
+    const verificationRes = await http.get<ApiResult<ProductionProcessVerification>>(`/production/verification/${res.data.verificationId}`)
+    if (verificationRes.code === 200 && verificationRes.data)
+      await loadDayLine(verificationRes.data.mesLotDayLineId)
+    const saved = parseProductionInspectionItemArray(res.data.itemArray)
+    itemArray.value = buildProductionInspectionItems(standardItems.value, saved)
+  }
+  finally {
+    loading.close()
+  }
 }
 
 const loadVerificationById = async (verificationId: number) => {
-  try {
-    const res = await http.get<ApiResult<ProductionProcessVerification>>(`/production/verification/${verificationId}`)
-    if (res.code === 200 && res.data)
-      await initItem(res.data)
-    else
-      toast.error(res.msg || '加载生产过程信息失败')
-  }
-  catch (err) {
-    console.error('[productionInspection] load verification failed', err)
-    toast.error('加载生产过程信息失败')
-  }
+  const res = await http.get<ApiResult<ProductionProcessVerification>>(`/production/verification/${verificationId}`)
+  if (res.code === 200 && res.data)
+    await initItem(res.data)
+  else
+    toast.error(res.msg || '加载生产过程信息失败')
 }
 
 const submit = async () => {
-  const remark = String(form.remark ?? '').trim()
-  if (!remark) {
-    toast.error('请填写巡检备注')
-    return
-  }
   const nickName = String(authStore.user?.nickName ?? '').trim()
   if (!nickName) {
     toast.error('用户信息异常，请重新登录')
@@ -99,35 +144,40 @@ const submit = async () => {
     toast.error('缺少确认记录，无法提交巡检')
     return
   }
+  if (!standardItems.value.length) {
+    toast.error('请先维护检验项目')
+    return
+  }
+
+  // for (const item of itemArray.value) {
+  //   if (!String(item.value ?? '').trim()) {
+  //     toast.error(`请填写「${item.label}」巡检值`)
+  //     return
+  //   }
+  // }
 
   btnLoading.value = true
   try {
-    if (form.id) {
-      const res = await http.put<ApiResult<unknown>>('/sc/productionInspection/update', {
-        id: form.id,
-        verificationId: form.verificationId,
-        remark,
-      })
-      if (res.code === 200) {
-        toast.success('保存成功')
-        uni.$emit('refreshProductionInspection')
-        uni.navigateBack()
-      }
-      else {
-        toast.error(res.msg || '保存失败')
-      }
-      return
-    }
-
     const payload: ProductionInspection = {
       verificationId: form.verificationId,
-      remark,
+      itemArray: JSON.stringify(itemArray.value.map(item => ({
+        label: item.label,
+        value: String(item.value ?? '').trim(),
+      }))),
+      remark: String(form.remark ?? '').trim(),
     }
-    const res = await http.post<ApiResult<unknown>>('/sc/productionInspection/insert', payload)
+    const res: ApiResult<unknown> = form.id
+      ? await http.put('/sc/productionInspection/update', { ...payload, id: form.id })
+      : await http.post('/sc/productionInspection/insert', payload)
+
     if (res.code === 200) {
-      toast.success('保存成功')
-      uni.$emit('refreshProductionInspection')
-      uni.navigateBack()
+      toast.success({
+        msg: form.id ? '保存成功' : '提交成功',
+        closed() {
+          uni.$emit('refreshProductionInspection')
+          uni.navigateBack()
+        },
+      })
     }
     else {
       toast.error(res.msg || '保存失败')
@@ -170,38 +220,67 @@ onUnload(() => {
 </script>
 
 <template>
-<view class="form-wrap">
-    <wd-form :model="form" :title-width="110">
-      <wd-form-item title="生产线">
-        {{ form.equipmentNo || '-' }}
-      </wd-form-item>
+  <view class="form-wrap">
+    <view class="section-title">
+      基本信息
+    </view>
+    <wd-form :model="form" :title-width="120">
       <wd-form-item title="生产批">
-        {{ form.lotNo || '-' }}
+        {{ headerDisplay.lotNo }}
       </wd-form-item>
-      <wd-form-item title="品号">
-        {{ form.itemCode || '-' }}
+      <wd-form-item title="线号">
+        {{ headerDisplay.lineNo }}
       </wd-form-item>
-      <wd-form-item title="品名">
-        {{ form.itemName || '-' }}
+      <wd-form-item title="产品批号">
+        {{ headerDisplay.batchNumber }}
       </wd-form-item>
-      <wd-form-item title="批号">
-        {{ form.batchNumber || '-' }}
+      <wd-form-item title="生产日期">
+        {{ headerDisplay.workDate }}
+      </wd-form-item>
+      <wd-form-item title="班次">
+        {{ headerDisplay.shift }}
+      </wd-form-item>
+      <wd-form-item title="客户名称">
+        {{ headerDisplay.customerName }}
+      </wd-form-item>
+      <wd-form-item title="产品代码">
+        {{ headerDisplay.itemCode }}
+      </wd-form-item>
+      <wd-form-item title="产品名称">
+        {{ headerDisplay.itemName }}
+      </wd-form-item>
+      <wd-form-item title="半成品批号">
+        {{ headerDisplay.bcpLotCodes }}
       </wd-form-item>
       <wd-form-item title="巡检人">
         {{ form.createBy || '-' }}
       </wd-form-item>
+    </wd-form>
+
+    <view class="section-title">
+      巡检项目
+    </view>
+    <wd-table :data="itemArray">
+      <wd-table-column prop="label" label="检查项目" align="center" :width="180" />
+      <wd-table-column prop="standard" label="标准要求" align="center" :width="160">
+        <template #value="{ index }">
+          <text>{{ standardItems[index]?.standard || '-' }}</text>
+        </template>
+      </wd-table-column>
+      <wd-table-column prop="value" label="巡检值" align="center" :width="180">
+        <template #value="{ row }">
+          <wd-input v-model="row.value" type="number" />
+        </template>
+      </wd-table-column>
+    </wd-table>
+
+    <wd-form :model="form" :title-width="120">
       <wd-form-item title="备注" prop="remark">
-        <wd-textarea
-          v-model="form.remark"
-          placeholder="请输入巡检备注"
-          :maxlength="500"
-          auto-height
-          :disabled="isViewMode"
-        />
+        <wd-textarea v-model="form.remark" placeholder="请输入备注" :maxlength="500" auto-height />
       </wd-form-item>
     </wd-form>
 
-    <view v-if="!isViewMode" class="footer-actions">
+    <view class="footer-actions">
       <wd-button block :loading="btnLoading" :disabled="btnLoading" @click="submit">
         {{ form.id ? '保存' : '提交' }}
       </wd-button>
@@ -211,7 +290,16 @@ onUnload(() => {
 
 <style lang="scss" scoped>
 .form-wrap {
-  padding-bottom: 160rpx;
+  padding: 20rpx 24rpx 180rpx;
+}
+
+.section-title {
+  margin: 20rpx 0 16rpx;
+  padding-left: 12rpx;
+  border-left: 8rpx solid var(--wot-theme-color, #007aff);
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--wot-text-primary, #333);
 }
 
 .footer-actions {

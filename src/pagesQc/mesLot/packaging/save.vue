@@ -57,7 +57,7 @@ const isOssUrl = (url?: string) => {
   const value = url.trim()
   if (!value)
     return false
-  if (/^(blob:|file:|data:)/i.test(value))
+  if (/^(?:blob:|file:|data:)/i.test(value))
     return false
   return /^https?:\/\//i.test(value)
 }

@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import type { ApiResult } from '@/types/common/apiResult'
 import type { TableData } from '@/types/common/tableData'
-import type { ProductionInspection } from '@/types/production/productionInspection'
 import type { ProductionProcessVerification } from '@/types/production/processVerification'
+import type { ProductionInspection } from '@/types/production/productionInspection'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
 import { useGlobalToast } from '@/composables/useGlobalToast'
 import { useAuthStore } from '@/store/authStore'
-import http from '@/utils/request'
+import { hasMaintainedInspectionArray } from '@/utils/mesLotInspectionArray'
 import { resolvePageQueryId } from '@/utils/pageContext'
+import http from '@/utils/request'
 
 definePage({
   name: 'mesLotProductionInspection',
@@ -140,7 +141,7 @@ const loadVerificationById = async (id: number) => {
   }
 }
 
-const navigateToSave = (row?: ProductionInspection) => {
+const navigateToSave = async (row?: ProductionInspection) => {
   if (row?.id) {
     uni.navigateTo({
       url: `/pagesProd/mesLot/inspection/save?id=${row.id}`,
@@ -148,6 +149,22 @@ const navigateToSave = (row?: ProductionInspection) => {
         res.eventChannel.emit('init', Number(row.id))
       },
     })
+    return
+  }
+  const dayLineId = processContext.mesLotDayLineId
+  if (!dayLineId) {
+    toast.error('未找到排班信息')
+    return
+  }
+  try {
+    const res = await http.get<ApiResult<{ inspectionArray?: string }>>(`/production/mesLotDayLine/${dayLineId}`)
+    if (res.code !== 200 || !hasMaintainedInspectionArray(res.data?.inspectionArray)) {
+      toast.error('请先维护检验项目')
+      return
+    }
+  }
+  catch {
+    toast.error('检验项目校验失败')
     return
   }
   uni.navigateTo({
@@ -209,26 +226,46 @@ onUnload(() => {
 </script>
 
 <template>
-<view class="context-card">
+  <view class="context-card">
     <view class="context-row">
-      <text class="context-label">生产线</text>
-      <text class="context-value">{{ contextDisplay.equipmentNo }}</text>
+      <text class="context-label">
+        生产线
+      </text>
+      <text class="context-value">
+        {{ contextDisplay.equipmentNo }}
+      </text>
     </view>
     <view class="context-row">
-      <text class="context-label">生产批</text>
-      <text class="context-value">{{ contextDisplay.lotNo }}</text>
+      <text class="context-label">
+        生产批
+      </text>
+      <text class="context-value">
+        {{ contextDisplay.lotNo }}
+      </text>
     </view>
     <view class="context-row">
-      <text class="context-label">批号</text>
-      <text class="context-value">{{ contextDisplay.batchNumber }}</text>
+      <text class="context-label">
+        批号
+      </text>
+      <text class="context-value">
+        {{ contextDisplay.batchNumber }}
+      </text>
     </view>
     <view class="context-row">
-      <text class="context-label">品号</text>
-      <text class="context-value">{{ contextDisplay.itemCode }}</text>
+      <text class="context-label">
+        品号
+      </text>
+      <text class="context-value">
+        {{ contextDisplay.itemCode }}
+      </text>
     </view>
     <view class="context-row">
-      <text class="context-label">品名</text>
-      <text class="context-value">{{ contextDisplay.itemName }}</text>
+      <text class="context-label">
+        品名
+      </text>
+      <text class="context-value">
+        {{ contextDisplay.itemName }}
+      </text>
     </view>
   </view>
 
@@ -254,7 +291,9 @@ onUnload(() => {
     <wd-table-column prop="createTime" label="巡检时间" align="center" :width="180" />
     <wd-table-column prop="remark" label="备注" align="center" :width="200">
       <template #value="{ row }">
-        <text class="remark-text" @click="showRemark(row)">{{ remarkDisplay(row) }}</text>
+        <text class="remark-text" @click="showRemark(row)">
+          {{ remarkDisplay(row) }}
+        </text>
       </template>
     </wd-table-column>
     <wd-table-column prop="id" label="操作" align="center" :width="160">
@@ -267,7 +306,9 @@ onUnload(() => {
             删除
           </wd-button>
         </template>
-        <text v-else>-</text>
+        <text v-else>
+          -
+        </text>
       </template>
     </wd-table-column>
   </wd-table>

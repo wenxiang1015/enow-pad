@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import type { ApiResult } from '@/types/common/apiResult'
 import type { Options } from '@/types/common/options'
 import type { SimpleFileItem } from '@/types/common/simpleFileItem'
@@ -14,9 +14,18 @@ import type {
 } from '@/types/qc/materialTesting'
 import { onLoad } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
+import { useGlobalToast } from '@/composables/useGlobalToast'
 import MaterialTestBaseInfo from '@/pagesQc/components/MaterialTestBaseInfo.vue'
 import QcPanel from '@/pagesQc/components/QcPanel.vue'
-import { useGlobalToast } from '@/composables/useGlobalToast'
+import {
+  clearColumnMetaIfEmpty,
+  columnHasValueTm,
+  columnHasValueXrx,
+  fillTmColumnOk,
+  fillXrxColumnOk,
+  getColumnRecordMeta,
+  syncColumnMeta,
+} from '@/utils/qc/materialTestingRecord'
 import http from '@/utils/request'
 
 definePage({
@@ -43,7 +52,7 @@ interface FlatRow {
 }
 
 interface SpanMethodParams {
-  row: Record<string, any>
+  row: FlatRow
   columnIndex: number
 }
 
@@ -76,6 +85,10 @@ const selectedColLabel = computed(() => {
   return colArray[selectedColIndex.value]?.label || ''
 })
 
+const columnRecordMeta = computed(() =>
+  getColumnRecordMeta(colArray, selectedColIndex.value),
+)
+
 const selectedColPickerValue = computed({
   get: () => (selectedColIndex.value === null ? '' : selectedColIndex.value),
   set: (value: string | number) => {
@@ -87,7 +100,7 @@ const selectedColPickerValue = computed({
   },
 })
 
-const parseJsonArray = <T>(raw?: string | null): T[] => {
+function parseJsonArray<T>(raw?: string | null): T[] {
   if (!raw)
     return []
   try {
@@ -140,9 +153,8 @@ const baseTableData = computed(() => buildTableData(BASE_OBS_CODES))
 
 const handleSpan = ({ row, columnIndex }: SpanMethodParams) => {
   if ([0, 1, 2, 5, 6].includes(columnIndex)) {
-    const rowSpan = Number(row.rowSpan || 0)
-    if (rowSpan > 0)
-      return { rowspan: rowSpan, colspan: 1 }
+    if (row.rowSpan > 0)
+      return { rowspan: row.rowSpan, colspan: 1 }
     return { rowspan: 0, colspan: 0 }
   }
 }
@@ -172,8 +184,12 @@ const setCellValue = (row: Record<string, any>, value: string | number) => {
   const item = getObsItem(row, BASE_OBS_CODES)
   if (!item)
     return
-  item[cellKey(selectedColIndex.value)]
-    = value === undefined || value === null ? null : String(value)
+  const key = cellKey(selectedColIndex.value)
+  item[key] = value === undefined || value === null ? null : String(value)
+  if (item[key])
+    syncColumnMeta(colArray, selectedColIndex.value)
+  else
+    clearColumnMetaIfEmpty(colArray, selectedColIndex.value, columnHasValueXrx(dataArray, selectedColIndex.value))
 }
 
 const getTmCellValue = (row: Record<string, any>) => {
@@ -188,8 +204,12 @@ const getTmCellValue = (row: Record<string, any>) => {
 const setTmCellValue = (row: Record<string, any>, value: string | number) => {
   if (selectedColIndex.value === null)
     return
-  row[cellKey(selectedColIndex.value)]
-    = value === undefined || value === null ? null : String(value)
+  const key = cellKey(selectedColIndex.value)
+  row[key] = value === undefined || value === null ? null : String(value)
+  if (row[key])
+    syncColumnMeta(colArray, selectedColIndex.value)
+  else
+    clearColumnMetaIfEmpty(colArray, selectedColIndex.value, columnHasValueTm(tmDataArray, selectedColIndex.value))
 }
 
 const toFileItems = (value: unknown): SimpleFileItem[] => {
@@ -260,10 +280,15 @@ const setImgFiles = (row: Record<string, any>, files: SimpleFileItem[]) => {
   const item = getMediaItem(row, 'img')
   if (!item)
     return
-  item[cellKey(selectedColIndex.value)] = (files || [])
+  const key = cellKey(selectedColIndex.value)
+  item[key] = (files || [])
     .map(file => file.url)
     .filter(Boolean)
     .join(',')
+  if (item[key])
+    syncColumnMeta(colArray, selectedColIndex.value)
+  else
+    clearColumnMetaIfEmpty(colArray, selectedColIndex.value, columnHasValueXrx(dataArray, selectedColIndex.value))
 }
 
 const getVideoFiles = (row: Record<string, any>) => {
@@ -290,6 +315,10 @@ const setVideoFiles = (row: Record<string, any>, files: SimpleFileItem[]) => {
       url: file.url,
     }
   })
+  if (toFileItems(item[key]).length)
+    syncColumnMeta(colArray, selectedColIndex.value)
+  else
+    clearColumnMetaIfEmpty(colArray, selectedColIndex.value, columnHasValueXrx(dataArray, selectedColIndex.value))
 }
 
 const getTmImgFiles = (row: Record<string, any>) => toFileItems(row.img)
@@ -306,17 +335,15 @@ const fillSelectedColumnOk = () => {
     toast.warning('请先选择时间列')
     return
   }
-  const key = cellKey(selectedColIndex.value)
+  const colIndex = selectedColIndex.value
   if (isXrx.value) {
-    for (const group of dataArray) {
-      for (const sub of getItemsByCodes(group, BASE_OBS_CODES))
-        sub[key] = '合格'
-    }
+    fillXrxColumnOk(dataArray, colIndex, BASE_OBS_CODES)
+    syncColumnMeta(colArray, colIndex)
     return
   }
   if (isTm.value) {
-    for (const row of tmDataArray)
-      row[key] = '合格'
+    fillTmColumnOk(tmDataArray, colIndex)
+    syncColumnMeta(colArray, colIndex)
   }
 }
 
@@ -484,6 +511,18 @@ onLoad(async (options) => {
           每次只编辑当前选中的时间列
         </view>
 
+        <view
+          v-if="columnRecordMeta.recordUser || columnRecordMeta.recordTime"
+          class="record-meta"
+        >
+          <text v-if="columnRecordMeta.recordUser">
+            操作人: {{ columnRecordMeta.recordUser }}
+          </text>
+          <text v-if="columnRecordMeta.recordTime">
+            操作时间: {{ columnRecordMeta.recordTime }}
+          </text>
+        </view>
+
         <view v-if="isXrx && !dataArray.length" class="empty">
           暂无测试数据，请先在后台初始化模板
         </view>
@@ -519,7 +558,9 @@ onLoad(async (options) => {
                 :limit="9"
                 @update:model-value="setImgFiles(row, $event)"
               />
-              <text v-else>请先选择时间列</text>
+              <text v-else>
+                请先选择时间列
+              </text>
             </template>
           </wd-table-column>
           <wd-table-column prop="video" label="视频" align="center" :width="280">
@@ -531,7 +572,9 @@ onLoad(async (options) => {
                 :limit="3"
                 @update:model-value="setVideoFiles(row, $event)"
               />
-              <text v-else>请先选择时间列</text>
+              <text v-else>
+                请先选择时间列
+              </text>
             </template>
           </wd-table-column>
         </wd-table>
@@ -541,15 +584,6 @@ onLoad(async (options) => {
           :data="tmDataArray"
           :height="480"
         >
-          <wd-table-column prop="nums" label="样品数量pcs" align="center" :width="140">
-            <template #value="{ row }">
-              <wd-input
-                v-model="row.nums"
-                type="number"
-                clearable
-              />
-            </template>
-          </wd-table-column>
           <wd-table-column prop="temperature" label="温度" align="center" :width="140">
             <template #value="{ row }">
               <wd-input
@@ -559,6 +593,16 @@ onLoad(async (options) => {
               />
             </template>
           </wd-table-column>
+          <wd-table-column prop="nums" label="样品数量pcs" align="center" :width="140">
+            <template #value="{ row }">
+              <wd-input
+                v-model="row.nums"
+                type="number"
+                clearable
+              />
+            </template>
+          </wd-table-column>
+
           <wd-table-column prop="value" :label="selectedColLabel || '当次结果'" :width="200">
             <template #value="{ row }">
               <wd-input
@@ -628,6 +672,15 @@ onLoad(async (options) => {
   margin-bottom: 12px;
   color: var(--wot-color-theme, #4d80f0);
   font-size: 13px;
+}
+
+.record-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+  color: var(--wot-text-secondary, #999);
+  font-size: 12px;
 }
 
 .empty {

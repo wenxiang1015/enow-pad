@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import type {
   QcMaterialTestBcItem,
   QcMaterialTestContentItem,
@@ -20,10 +20,32 @@ const MB005_OPTIONS = [
   { label: '成品', value: '101' },
 ]
 
+const RESOURCE_TYPE_OPTIONS = [
+  { label: '项目三级订单', value: '0' },
+  { label: '物料测试申请', value: '1' },
+]
+
 const formatDay = (value?: string) => {
   const text = formatDateParam(value)
   return text || '-'
 }
+
+const resourceTypeLabel = (resourceType?: string) => {
+  return RESOURCE_TYPE_OPTIONS.find(i => i.value === resourceType)?.label || resourceType || '-'
+}
+
+/** 关联单据标签：物料测试申请 / 三级订单 */
+const formDocLabel = computed(() => {
+  return props.form.resourceType === '1' ? '物料测试申请' : '三级订单'
+})
+
+/** 关联单据展示值 */
+const formDocValue = computed(() => {
+  const form = props.form
+  if (form.resourceType === '1')
+    return form.formId != null ? String(form.formId) : '-'
+  return form.orderCode || (form.formId != null ? String(form.formId) : '-')
+})
 
 const mb005Label = (value?: string) => {
   if (!value)
@@ -83,28 +105,76 @@ const bcRows = computed(() => props.bcArray || [])
   <view class="material-test-base">
     <view class="meta-grid">
       <view class="meta-item">
-        <text class="meta-label">三级订单</text>
-        <text class="meta-value">{{ form.orderCode || '-' }}</text>
+        <text class="meta-label">
+          测试类型
+        </text>
+        <text class="meta-value">
+          {{ getDictLabel('qc_material_test_type', form.type || '') || '-' }}
+        </text>
       </view>
       <view class="meta-item">
-        <text class="meta-label">开始日期</text>
-        <text class="meta-value">{{ formatDay(form.startDate) }}</text>
+        <text class="meta-label">
+          来源
+        </text>
+        <text class="meta-value">
+          {{ resourceTypeLabel(form.resourceType) }}
+        </text>
       </view>
       <view class="meta-item">
-        <text class="meta-label">结束日期</text>
-        <text class="meta-value">{{ formatDay(form.endDate) }}</text>
+        <text class="meta-label">
+          {{ formDocLabel }}
+        </text>
+        <text class="meta-value">
+          {{ formDocValue }}
+        </text>
       </view>
       <view class="meta-item">
-        <text class="meta-label">标准类型</text>
-        <text class="meta-value">{{ getDictLabel('qc_standard_type', form.standardType || '') || '-' }}</text>
+        <text class="meta-label">
+          开始日期
+        </text>
+        <text class="meta-value">
+          {{ formatDay(form.startDate) }}
+        </text>
+      </view>
+      <view class="meta-item">
+        <text class="meta-label">
+          结束日期
+        </text>
+        <text class="meta-value">
+          {{ formatDay(form.endDate) }}
+        </text>
+      </view>
+      <view class="meta-item">
+        <text class="meta-label">
+          标准类型
+        </text>
+        <text class="meta-value">
+          {{ getDictLabel('qc_standard_type', form.standardType || '') || '-' }}
+        </text>
       </view>
       <view v-if="['xrx', 'tm', 'sz'].includes(form.type || '')" class="meta-item">
-        <text class="meta-label">下次测试日期</text>
-        <text class="meta-value">{{ formatDay(form.nextDate) }}</text>
+        <text class="meta-label">
+          下次测试日期
+        </text>
+        <text class="meta-value">
+          {{ formatDay(form.nextDate) }}
+        </text>
       </view>
-      <view v-if="form.code" class="meta-item">
-        <text class="meta-label">测试编号</text>
-        <text class="meta-value">{{ form.code }}</text>
+      <view v-if="form.type === 'bzfh'" class="meta-item">
+        <text class="meta-label">
+          测试目的
+        </text>
+        <text class="meta-value">
+          {{ getDictLabel('test_phase', form.testPhase || '') || '-' }}
+        </text>
+      </view>
+      <view v-if="form.type === 'gzl'" class="meta-item">
+        <text class="meta-label">
+          灌装量类型
+        </text>
+        <text class="meta-value">
+          {{ getDictLabel('qc_gzl_type', form.gzlType || '') || '-' }}
+        </text>
       </view>
     </view>
 

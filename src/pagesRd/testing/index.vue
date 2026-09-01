@@ -26,7 +26,7 @@ const entries = [
 ]
 
 const handleClick = (type: string) => {
-  navTo(`/pagesQc/testing/list?type=${type}`)
+  navTo(`/pagesRd/testing/list?type=${type}`)
 }
 </script>
 

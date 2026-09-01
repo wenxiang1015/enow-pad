@@ -9,15 +9,16 @@ import type {
 } from '@/types/rd/stability'
 import { onLoad } from '@dcloudio/uni-app'
 import { useGlobalToast } from '@/composables/useGlobalToast'
-import http from '@/utils/request'
 import {
+  consolidateGroupsColumnMeta,
   fillAllGroupsColumnOk,
-  getCellRecordTime,
-  getCellRecordUser,
+  findClosestColIndex,
   getCellValue,
+  getGroupColumnRecordMeta,
   parseJsonArray,
-  setCellValue,
+  setGroupCellValue,
 } from '@/utils/rd/stabilityRecord'
+import http from '@/utils/request'
 
 definePage({
   name: 'rdStabilityRecord',
@@ -55,7 +56,7 @@ const selectedColIndex = ref<number | null>(null)
 
 const colOptions = computed<Options[]>(() =>
   colArray.map((c, index) => ({
-    label: c.label || ('col-' + (index + 1)),
+    label: c.label || (`col-${index + 1}`),
     value: index,
   })),
 )
@@ -115,14 +116,20 @@ const getTestItem = (row: FlatRow): StabilityTestItem | null => {
 const getCellValueForRow = (row: FlatRow) =>
   getCellValue(getTestItem(row), selectedColIndex.value)
 
-const getCellRecordUserForRow = (row: FlatRow) =>
-  getCellRecordUser(getTestItem(row), selectedColIndex.value)
-
-const getCellRecordTimeForRow = (row: FlatRow) =>
-  getCellRecordTime(getTestItem(row), selectedColIndex.value)
-
 const setCellValueForRow = (row: FlatRow, value: string | number) =>
-  setCellValue(getTestItem(row), selectedColIndex.value, value)
+  setGroupCellValue(recordArray[row.groupIndex], getTestItem(row), selectedColIndex.value, value)
+
+const columnRecordMeta = computed(() => {
+  if (selectedColIndex.value === null)
+    return { recordUser: '', recordTime: '' }
+
+  for (const group of recordArray) {
+    const meta = getGroupColumnRecordMeta(group, selectedColIndex.value)
+    if (meta.recordUser || meta.recordTime)
+      return meta
+  }
+  return { recordUser: '', recordTime: '' }
+})
 
 const fillSelectedColumnOk = () => {
   if (selectedColIndex.value === null) {
@@ -156,8 +163,8 @@ const loadDetail = async (id: number) => {
       return
     }
 
-    if (selectedColIndex.value === null || selectedColIndex.value >= colArray.length)
-      selectedColIndex.value = 0
+    consolidateGroupsColumnMeta(recordArray, colArray.length)
+    selectedColIndex.value = findClosestColIndex(colArray, res.data.startTime)
   }
   finally {
     pageLoading.value = false
@@ -230,12 +237,20 @@ onLoad(async (options) => {
     </view>
 
     <view class="meta">
-      <text v-if="productName">产品: {{ productName }}</text>
-      <text v-if="labNo">实验室编码: {{ labNo }}</text>
-      <text class="hint">前三列仅展示，每次只可编辑当前选中的日期列</text>
+      <text v-if="productName">
+        产品: {{ productName }}
+      </text>
+      <text v-if="labNo">
+        实验室编码: {{ labNo }}
+      </text>
+      <text class="hint">
+        前三列仅展示，每次只可编辑当前选中的日期列
+      </text>
     </view>
 
-    <view v-if="pageLoading" class="empty">...</view>
+    <view v-if="pageLoading" class="empty">
+      ...
+    </view>
     <view v-else-if="!recordArray.length" class="empty">
       暂无基础测试数据，请先在后台初始化模板
     </view>
@@ -257,21 +272,22 @@ onLoad(async (options) => {
               clearable
               @update:model-value="setCellValueForRow(row, $event)"
             />
-            <view
-              v-if="getCellRecordUserForRow(row) || getCellRecordTimeForRow(row)"
-              class="cell-meta"
-            >
-              <text v-if="getCellRecordUserForRow(row)">
-                &#22635;&#20889;&#20154;: {{ getCellRecordUserForRow(row) }}
-              </text>
-              <text v-if="getCellRecordTimeForRow(row)">
-                &#22635;&#20889;&#26102;&#38388;: {{ getCellRecordTimeForRow(row) }}
-              </text>
-            </view>
           </view>
         </template>
       </wd-table-column>
     </AppTable>
+
+    <view
+      v-if="columnRecordMeta.recordUser || columnRecordMeta.recordTime"
+      class="record-meta"
+    >
+      <text v-if="columnRecordMeta.recordUser">
+        填写人: {{ columnRecordMeta.recordUser }}
+      </text>
+      <text v-if="columnRecordMeta.recordTime">
+        填写时间: {{ columnRecordMeta.recordTime }}
+      </text>
+    </view>
 
     <wd-select-picker
       v-model="selectedColPickerValue"
@@ -334,13 +350,15 @@ onLoad(async (options) => {
   padding: 4px 0;
 }
 
-.cell-meta {
+.record-meta {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  margin-top: 4px;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--wot-color-white, #fff);
   color: var(--wot-text-secondary, #999);
   font-size: 12px;
-  text-align: left;
 }
 </style>

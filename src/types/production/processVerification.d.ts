@@ -20,6 +20,10 @@ export interface ProductionProcessVerification {
   firstJson?: string
   closeJson?: string
   mesLotDayLineId?: number
+  /** 作业站 */
+  opNo?: string
+  /** 半成品物料批 JSON */
+  bcpArray?: string
   cpSampleNums?: number
   cpDefectiveNums?: number
   scStatus?: string

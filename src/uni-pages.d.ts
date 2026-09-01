@@ -19,6 +19,7 @@ type _LocationUrl =
   "/pagesProd/lotRule/detail" |
   "/pagesProd/mesLot/df" |
   "/pagesProd/mesLot/index" |
+  "/pagesProd/mesLot/inspectionArray" |
   "/pagesProd/mesLot/material" |
   "/pagesProd/mesLot/sample" |
   "/pagesProd/productionInspection/index" |
@@ -35,8 +36,6 @@ type _LocationUrl =
   "/pagesProd/mesLot/inspection/save" |
   "/pagesProd/mesLot/lot/index" |
   "/pagesProd/mesLot/lot/save" |
-  "/pagesProd/mesLot/packaging/index" |
-  "/pagesProd/mesLot/packaging/save" |
   "/pagesProd/mesLot/processVerification/index" |
   "/pagesProd/mesLot/processVerification/save" |
   "/pagesQc/index" |
@@ -44,9 +43,6 @@ type _LocationUrl =
   "/pagesQc/arrived/sampleTable" |
   "/pagesQc/arrived/save" |
   "/pagesQc/inspection/index" |
-  "/pagesQc/testing/index" |
-  "/pagesQc/testing/list" |
-  "/pagesQc/testing/record" |
   "/pagesQc/inspection/material/index" |
   "/pagesQc/inspection/material/save" |
   "/pagesQc/mesLot/day/df" |
@@ -57,10 +53,15 @@ type _LocationUrl =
   "/pagesQc/mesLot/inspection/save" |
   "/pagesQc/mesLot/lot/index" |
   "/pagesQc/mesLot/lot/save" |
+  "/pagesQc/mesLot/packaging/index" |
+  "/pagesQc/mesLot/packaging/save" |
   "/pagesRd/index" |
   "/pagesRd/stability/index" |
   "/pagesRd/stability/item" |
-  "/pagesRd/stability/record";
+  "/pagesRd/stability/record" |
+  "/pagesRd/testing/index" |
+  "/pagesRd/testing/list" |
+  "/pagesRd/testing/record";
 
 interface NavigateToOptions {
   url: _LocationUrl;

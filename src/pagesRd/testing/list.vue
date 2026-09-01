@@ -1,10 +1,12 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import type { Options } from '@/types/common/options'
 import type { TableData } from '@/types/common/tableData'
 import type { QcMaterialTesting } from '@/types/qc/materialTesting'
 import { onLoad, onPullDownRefresh, onUnload } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
+import { useMaterialTestingPrint } from '@/composables/qc/useMaterialTestingPrint'
 import { useGlobalToast } from '@/composables/useGlobalToast'
+import { ensureBluetoothScanReady } from '@/utils/bluetoothScan'
 import http from '@/utils/request'
 import { formatDateParam, getDictLabel, getDictOptions, getOptionsLabel, navTo } from '@/utils/tools'
 
@@ -26,8 +28,10 @@ const TYPE_TITLE_MAP: Record<string, string> = {
 }
 
 const toast = useGlobalToast()
+const { printMaterialTestingLabel } = useMaterialTestingPrint()
 const showSearch = ref(false)
 const showStatusPicker = ref(false)
+const showResourceTypePicker = ref(false)
 const showSearchDatePicker = ref(false)
 const btnLoading = ref(false)
 const total = ref(0)
@@ -39,6 +43,7 @@ const queryParams = reactive({
   code: '',
   orderCode: '',
   labCode: '',
+  resourceType: '',
   status: '',
   searchDate: '' as string | number,
 })
@@ -54,10 +59,41 @@ const mapDictOptions = (dictType: string): Options[] => {
 }
 
 const statusOptions: Options[] = mapDictOptions('process_status')
+const resourceTypeOptions: Options[] = [
+  { value: '0', label: '项目三级订单' },
+  { value: '1', label: '物料测试申请' },
+]
 
 const searchDateText = computed(() => formatDateParam(queryParams.searchDate))
 
+const resourceTypeLabel = (resourceType?: string) => {
+  if (resourceType === '0')
+    return '项目三级订单'
+  if (resourceType === '1')
+    return '物料测试申请'
+  return resourceType || '-'
+}
+
+const formDocText = (row: QcMaterialTesting) => {
+  return String(row.orderCode || row.formId || '-')
+}
+
+const formatReportDate = (value?: string) => {
+  if (!value)
+    return '-'
+  return String(value).slice(0, 10)
+}
+
 const canEdit = (row: QcMaterialTesting) => ['0', '3'].includes(String(row.status || ''))
+
+const previewQrCode = (url?: string) => {
+  if (!url)
+    return
+  uni.previewImage({
+    urls: [url],
+    current: url,
+  })
+}
 
 const handleEdit = (row: QcMaterialTesting) => {
   if (!row.id) {
@@ -68,7 +104,65 @@ const handleEdit = (row: QcMaterialTesting) => {
     toast.warning('当前状态不可编辑')
     return
   }
-  navTo(`/pagesQc/testing/record?id=${row.id}`)
+  navTo(`/pagesRd/testing/record?id=${row.id}`)
+}
+
+const openBluetooth = async () => {
+  // #ifdef APP-PLUS
+  if (!uni.$enowPrinter?.searchBluetoothDevices) {
+    toast.error('当前安装包未包含精臣打印插件')
+    return
+  }
+  const ready = await ensureBluetoothScanReady()
+  if (!ready) {
+    return
+  }
+  navTo('/pages/common/bluetooth')
+  // #endif
+
+  // #ifndef APP-PLUS
+  toast.warning('蓝牙打印仅支持 App 端')
+  // #endif
+}
+
+const handlePrint = async (row: QcMaterialTesting) => {
+  await printMaterialTestingLabel(row)
+}
+
+const parseScanId = (raw: string): number | null => {
+  const text = raw.trim()
+  if (!text)
+    return null
+
+  try {
+    const parsed = JSON.parse(text) as { id?: number | string }
+    const id = Number(parsed.id)
+    return Number.isFinite(id) && id > 0 ? id : null
+  }
+  catch {
+    const id = Number(text)
+    return Number.isFinite(id) && id > 0 ? id : null
+  }
+}
+
+const handleScan = async () => {
+  try {
+    const res = await uni.scanCode({
+      scanType: ['qrCode', 'barCode'],
+    })
+    const id = parseScanId(res?.result || '')
+    if (!id) {
+      toast.error('二维码格式不正确')
+      return
+    }
+    navTo(`/pagesRd/testing/record?id=${id}`)
+  }
+  catch (error: unknown) {
+    const errMsg = (error as { errMsg?: string })?.errMsg || ''
+    if (errMsg.includes('cancel'))
+      return
+    toast.error('扫码失败')
+  }
 }
 
 const getList = async () => {
@@ -81,6 +175,7 @@ const getList = async () => {
       code: queryParams.code,
       orderCode: queryParams.orderCode,
       labCode: queryParams.labCode,
+      resourceType: queryParams.resourceType,
       status: queryParams.status,
     }
     if (searchDateText.value)
@@ -105,6 +200,7 @@ const resetQuery = async () => {
   queryParams.code = ''
   queryParams.orderCode = ''
   queryParams.labCode = ''
+  queryParams.resourceType = ''
   queryParams.status = ''
   queryParams.searchDate = ''
   await handleQuery()
@@ -121,6 +217,7 @@ onLoad(async (options) => {
     title: TYPE_TITLE_MAP[queryParams.type] || '测试列表',
   })
   uni.$on('refreshQcMaterialTesting', getList)
+  await ensureBluetoothScanReady()
   await getList()
 })
 
@@ -142,6 +239,12 @@ onPullDownRefresh(async () => {
       type="radio"
       :columns="statusOptions"
     />
+    <wd-select-picker
+      v-model="queryParams.resourceType"
+      v-model:visible="showResourceTypePicker"
+      type="radio"
+      :columns="resourceTypeOptions"
+    />
     <wd-datetime-picker
       v-model="queryParams.searchDate"
       v-model:visible="showSearchDatePicker"
@@ -149,9 +252,17 @@ onPullDownRefresh(async () => {
     />
 
     <view class="toolbar">
-      <wd-button size="small" plain @click="showSearch = !showSearch">
-        {{ showSearch ? '收起筛选' : '展开筛选' }}
-      </wd-button>
+      <view class="toolbar-left">
+        <wd-button size="small" plain @click="showSearch = !showSearch">
+          {{ showSearch ? '收起筛选' : '展开筛选' }}
+        </wd-button>
+        <wd-button size="small" plain @click="openBluetooth">
+          蓝牙
+        </wd-button>
+        <view class="scan-btn" @click="handleScan">
+          <wd-icon name="scan" size="24px" color="var(--wot-color-theme, #4d80f0)" />
+        </view>
+      </view>
       <wd-button size="small" :loading="btnLoading" @click="handleQuery">
         刷新
       </wd-button>
@@ -167,6 +278,12 @@ onPullDownRefresh(async () => {
       <wd-form-item title="实验室编码">
         <wd-input v-model="queryParams.labCode" clearable />
       </wd-form-item>
+      <wd-form-item
+        title="来源"
+        is-link
+        :value="getOptionsLabel(resourceTypeOptions, queryParams.resourceType)"
+        @click="showResourceTypePicker = true"
+      />
       <wd-form-item
         title="审核状态"
         is-link
@@ -196,10 +313,31 @@ onPullDownRefresh(async () => {
         </template>
       </wd-table-column>
       <wd-table-column prop="code" label="测试编号" align="center" :width="180" />
-      <wd-table-column prop="projectNo" label="项目编号" align="center" :width="140" />
-      <wd-table-column prop="orderCode" label="三级订单" align="center" :width="160" />
-      <wd-table-column prop="labCode" label="实验室编码" align="center" :width="160" />
+      <wd-table-column prop="resourceType" label="来源" align="center" :width="130">
+        <template #value="{ row }">
+          {{ resourceTypeLabel(row.resourceType) }}
+        </template>
+      </wd-table-column>
+      <wd-table-column prop="formId" label="关联单据" align="center" :width="180">
+        <template #value="{ row }">
+          {{ formDocText(row) }}
+        </template>
+      </wd-table-column>
       <wd-table-column prop="productName" label="产品名称" :width="220" />
+      <wd-table-column prop="qrCode" label="二维码" align="center" :width="80">
+        <template #value="{ row }">
+          <image
+            v-if="row.qrCode"
+            class="qr-thumb"
+            :src="row.qrCode"
+            mode="aspectFit"
+            @click.stop="previewQrCode(row.qrCode)"
+          />
+          <text v-else>
+            -
+          </text>
+        </template>
+      </wd-table-column>
       <wd-table-column prop="standardType" label="标准类型" align="center" :width="120">
         <template #value="{ row }">
           {{ getDictLabel('qc_standard_type', row.standardType) }}
@@ -208,7 +346,11 @@ onPullDownRefresh(async () => {
       <wd-table-column prop="startDate" label="开始日期" align="center" :width="120" />
       <wd-table-column prop="endDate" label="结束日期" align="center" :width="120" />
       <wd-table-column prop="nextDate" label="下次测试日期" align="center" :width="130" />
-      <wd-table-column prop="createTime" label="报告日期" align="center" :width="120" />
+      <wd-table-column prop="createTime" label="报告日期" align="center" :width="120">
+        <template #value="{ row }">
+          {{ formatReportDate(row.createTime) }}
+        </template>
+      </wd-table-column>
       <wd-table-column prop="createBy" label="报告人" align="center" :width="100" />
       <wd-table-column prop="conclusion" label="结论" align="center" :width="100">
         <template #value="{ row }">
@@ -217,7 +359,7 @@ onPullDownRefresh(async () => {
       </wd-table-column>
       <wd-table-column prop="status" label="审核状态" align="center" :width="100">
         <template #value="{ row }">
-          {{ getDictLabel('process_status', row.status)}}
+          {{ getDictLabel('process_status', row.status) }}
         </template>
       </wd-table-column>
       <wd-table-column prop="fqUser" label="发起人" align="center" :width="100" />
@@ -225,10 +367,15 @@ onPullDownRefresh(async () => {
       <wd-table-column prop="shUser" label="审核人" align="center" :width="100" />
       <wd-table-column prop="shTime" label="审核时间" align="center" :width="160" />
       <wd-table-column prop="rejectReason" label="驳回原因" :width="140" />
-      <AppTableActionsColumn :width="80">
+      <AppTableActionsColumn :width="100">
         <template #default="{ row }">
-          <view v-if="canEdit(row)" @click="handleEdit(row)">
-            <wd-icon name="edit" color="var(--wot-text-secondary)" />
+          <view class="row-actions">
+            <view @click="handlePrint(row)">
+              <wd-icon name="printer" color="var(--wot-text-secondary)" />
+            </view>
+            <view v-if="canEdit(row)" @click="handleEdit(row)">
+              <wd-icon name="edit" color="var(--wot-text-secondary)" />
+            </view>
           </view>
         </template>
       </AppTableActionsColumn>
@@ -249,14 +396,42 @@ onPullDownRefresh(async () => {
 
 .toolbar {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 12px;
+}
+
+.toolbar-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.scan-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
 }
 
 .filter-actions {
   display: flex;
   gap: 8px;
   padding: 8px 0 12px;
+}
+
+.row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.qr-thumb {
+  width: 50px;
+  height: 50px;
 }
 </style>

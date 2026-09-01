@@ -45,9 +45,26 @@ const statusOptions = reactive<Options[]>([
   { label: '已驳回', value: '3' },
 ])
 
+const workDateText = computed(() => formatDateParam(queryParams.workDate))
+const getList = async () => {
+  btnLoading.value = true
+  try {
+    const params = {
+      ...queryParams,
+      workDate: workDateText.value,
+    }
+    const listRes = await http.get('/qc/packagingProtection/list', params) as TableData<PackagingProtection>
+    dataArray.value = listRes?.rows ?? []
+    total.value = listRes?.total ?? 0
+  }
+  finally {
+    btnLoading.value = false
+  }
+}
+
 const navigateToSave = (row: PackagingProtection) => {
   uni.navigateTo({
-    url: '/pagesProd/mesLot/packaging/save',
+    url: '/pagesQc/mesLot/packaging/save',
     success: (res) => {
       res.eventChannel.emit('init', row.id)
     },
@@ -88,22 +105,6 @@ const cancelAudit = async (row: PackagingProtection) => {
     else {
       toast.error(res.msg || '撤销失败')
     }
-  }
-  finally {
-    btnLoading.value = false
-  }
-}
-const workDateText = computed(() => formatDateParam(queryParams.workDate))
-const getList = async () => {
-  btnLoading.value = true
-  try {
-    const params = {
-      ...queryParams,
-      workDate: workDateText.value,
-    }
-    const listRes = await http.get('/qc/packagingProtection/list', params) as TableData<PackagingProtection>
-    dataArray.value = listRes?.rows ?? []
-    total.value = listRes?.total ?? 0
   }
   finally {
     btnLoading.value = false
@@ -208,6 +209,9 @@ onUnload(() => {
       @click="showStatusPicker = true"
     />
     <view class="filter-actions">
+      <text class="data-source-tip">
+        数据来自线长生产每日班次提报记录
+      </text>
       <view class="filter-actions-right">
         <wd-button size="small" @click="resetQuery">
           重置
@@ -294,8 +298,16 @@ onUnload(() => {
 .filter-actions {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: 20rpx;
+  padding: 0 16rpx 16rpx;
+}
+
+.data-source-tip {
+  flex: 1;
+  font-size: 24rpx;
+  line-height: 1.5;
+  color: var(--wot-warning-main, #e6a23c);
 }
 
 .filter-actions-right {

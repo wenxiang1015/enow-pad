@@ -10,4 +10,6 @@ export interface ProductionInspection {
   createBy?: string
   createTime?: string
   remark?: string
+  /** JSON：[{label, value}] */
+  itemArray?: string
 }

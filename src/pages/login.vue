@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import type { AuthUser } from '@/store/authStore'
 import { useAuthStore } from '@/store/authStore'
-import http from '@/utils/request'
 import { ensureDictData } from '@/utils/tools'
 
 definePage({
@@ -23,15 +21,6 @@ const form = reactive({
 
 const submitting = ref(false)
 
-interface LoginResponse {
-  code: number
-  msg?: string
-  token?: string
-  user?: AuthUser
-  perms?: string[]
-  roles?: string[]
-}
-
 async function submit() {
   const userName = form.userName.trim()
   const password = form.password
@@ -46,33 +35,18 @@ async function submit() {
 
   submitting.value = true
   try {
-    const res = await http.post<LoginResponse>(
-      '/user/login',
-      { userName, password },
-      { skipLoading: true, timeout: 20000 },
-    )
-    if (res.code === 200 && res.token && res.user) {
-      authStore.setSession({
-        token: res.token,
-        user: res.user,
-        perms: res.perms ?? [],
-        roles: res.roles ?? [],
-      })
-      try {
-        await ensureDictData(true)
-      }
-      catch {
-        // 字典拉取失败不阻断登录
-      }
-      GlobalToast.success('登录成功')
-      uni.reLaunch({ url: '/pages/index/index' })
+    await authStore.login({ userName, password })
+    try {
+      await ensureDictData(true)
     }
-    else {
-      GlobalToast.error(res.msg || '登录失败')
+    catch {
+      // 字典拉取失败不阻断登录
     }
+    GlobalToast.success('登录成功')
+    uni.reLaunch({ url: '/pages/index/index' })
   }
-  catch {
-    // 错误提示由 handleAlovaError + GlobalToast 处理
+  catch (error) {
+    GlobalToast.error(error instanceof Error ? error.message : '登录失败')
   }
   finally {
     submitting.value = false

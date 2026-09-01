@@ -4,16 +4,17 @@ import type { Options } from '@/types/common/options'
 import type { E10ArrivalItem } from '@/types/e10/e10ArrivalItem'
 import type { QcArrived } from '@/types/qc/arrived'
 import type { QcSample } from '@/types/qc/sample'
+import { onLoad, onUnload } from '@dcloudio/uni-app'
 import { zodAdapter } from '@wot-ui/ui'
 import dayjs from 'dayjs'
-import { z } from 'zod'
-import { onLoad, onUnload } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
-import { useGlobalToast } from '@/composables/useGlobalToast'
+import { z } from 'zod'
 import { useSamplePrint } from '@/composables/qc/useSamplePrint'
+import { useGlobalToast } from '@/composables/useGlobalToast'
 import {
-  bcStorageOptions,
   bcpStorageOptions,
+  bcStorageOptions,
+  cpDefaultCcTj,
   cpStorageOptions,
   factoryOptions,
   getInspectionColumnLabels,
@@ -92,7 +93,7 @@ const ineffectiveDateText = computed(() => formatDateParam(form.ineffectiveDate)
 
 const workDatePickerModel = computed({
   get: () => toDatePickerValue(form.workDate),
-  set: value => {
+  set: (value) => {
     const raw = Array.isArray(value) ? value[0] : value
     form.workDate = formatDateParam(raw as string | number)
   },
@@ -100,7 +101,7 @@ const workDatePickerModel = computed({
 
 const ineffectiveDatePickerModel = computed({
   get: () => toDatePickerValue(form.ineffectiveDate),
-  set: value => {
+  set: (value) => {
     const raw = Array.isArray(value) ? value[0] : value
     form.ineffectiveDate = formatDateParam(raw as string | number)
   },
@@ -108,12 +109,12 @@ const ineffectiveDatePickerModel = computed({
 
 const factoryModel = computed({
   get: () => form.factory ?? '',
-  set: value => { form.factory = toPickerValue(value) },
+  set: (value) => { form.factory = toPickerValue(value) },
 })
 
 const lotNoModel = computed({
   get: () => form.lotNo ?? '',
-  set: value => { form.lotNo = toPickerValue(value) },
+  set: (value) => { form.lotNo = toPickerValue(value) },
 })
 
 const inspectionColumnLabels = computed(() => getInspectionColumnLabels(form.mb005))
@@ -134,11 +135,24 @@ const filteredArrivalItems = computed(() => {
 
 const getMaterialStandard = async () => {
   if (['105', '108'].includes(form.mb005 || '')) {
-    const ylRes = await http.get(`/qc/qcMaterialTest/${form.itemName}`) as ApiResult<any>
-    if (ylRes.code === 200 && ylRes.data) {
-      currentMaterial.value.ccTj = ylRes.data.storageConditions
-      currentMaterial.value.gjFlag = ylRes.data.isSpec
-      currentMaterial.value.gzFlag = ylRes.data.isValuable
+    // 原料：先用品号查，查不到再用品名查
+    let material: any = null
+    if (form.itemCode) {
+      const ylRes = await http.get(`/qc/qcMaterialTest/${form.itemCode}`) as ApiResult<any>
+      if (ylRes.code === 200 && ylRes.data) {
+        material = ylRes.data
+      }
+    }
+    if (!material && form.itemName) {
+      const nameRes = await http.get(`/qc/qcMaterialTest/getItemName/${encodeURIComponent(form.itemName)}`) as ApiResult<any>
+      if (nameRes.code === 200 && nameRes.data) {
+        material = nameRes.data
+      }
+    }
+    if (material) {
+      currentMaterial.value.ccTj = material.storageConditions
+      currentMaterial.value.gjFlag = material.isSpec
+      currentMaterial.value.gzFlag = material.isValuable
     }
   }
 }
@@ -394,19 +408,6 @@ const navToSampleAdd = () => {
   navTo(`/pagesQc/arrived/sampleTable?arrivedId=${form.id}`)
 }
 
-const showDelConfirm = (id: number) => {
-  currentSampleId.value = id
-  uni.showModal({
-    title: '通知',
-    content: '是否确认删除?',
-    success: async (modalRes) => {
-      if (modalRes.confirm) {
-        await delSample()
-      }
-    },
-  })
-}
-
 const delSample = async () => {
   if (!currentSampleId.value) {
     return
@@ -419,6 +420,19 @@ const delSample = async () => {
   else {
     toast.error(res.msg || '删除失败')
   }
+}
+
+const showDelConfirm = (id: number) => {
+  currentSampleId.value = id
+  uni.showModal({
+    title: '通知',
+    content: '是否确认删除?',
+    success: async (modalRes) => {
+      if (modalRes.confirm) {
+        await delSample()
+      }
+    },
+  })
 }
 
 const pushInspectionRecord = async (item: QcSample) => {
@@ -459,11 +473,24 @@ const toInspection = (item: QcSample) => {
 
 const enrichSampleForPrint = async (data: QcSample) => {
   if (['105', '108'].includes(data.mb005 || '')) {
-    const ylRes = await http.get(`/qc/qcMaterialTest/${form.itemName}`) as ApiResult<any>
-    if (ylRes.code === 200 && ylRes.data) {
-      data.ccTj = ylRes.data.storageConditions
-      data.gjFlag = ylRes.data.isSpec
-      data.gzFlag = ylRes.data.isValuable
+    // 原料：先用品号查，查不到再用品名查
+    let material: any = null
+    if (form.itemCode) {
+      const ylRes = await http.get(`/qc/qcMaterialTest/${form.itemCode}`) as ApiResult<any>
+      if (ylRes.code === 200 && ylRes.data) {
+        material = ylRes.data
+      }
+    }
+    if (!material && form.itemName) {
+      const nameRes = await http.get(`/qc/qcMaterialTest/getItemName/${encodeURIComponent(form.itemName)}`) as ApiResult<any>
+      if (nameRes.code === 200 && nameRes.data) {
+        material = nameRes.data
+      }
+    }
+    if (material) {
+      data.ccTj = material.storageConditions
+      data.gjFlag = material.isSpec
+      data.gzFlag = material.isValuable
     }
   }
   if (['104', '107', '109'].includes(data.mb005 || '')) {
@@ -480,9 +507,8 @@ const enrichSampleForPrint = async (data: QcSample) => {
   }
   if (['101', '102'].includes(data.mb005 || '')) {
     const ylRes = await http.get(`/qc/cpStandard/${form.itemCode}`) as ApiResult<any>
-    if (ylRes.code === 200 && ylRes.data) {
-      data.ccTj = getOptionsLabels(cpStorageOptions, ylRes.data.ccTj)
-    }
+    const ccTj = (ylRes.code === 200 && ylRes.data?.ccTj) ? ylRes.data.ccTj : cpDefaultCcTj
+    data.ccTj = getOptionsLabels(cpStorageOptions, ccTj)
   }
   return data
 }
@@ -552,7 +578,9 @@ onUnload(() => {
     <view v-show="current === '到货单'" class="tab-panel">
       <view class="info-card">
         <view v-if="addFlag" class="info-row">
-          <text class="label">批号</text>
+          <text class="label">
+            批号
+          </text>
           <wd-input v-model="form.lotCode" placeholder="请输入批号">
             <template #suffix>
               <wd-icon name="search" @click="initData" />
@@ -560,11 +588,17 @@ onUnload(() => {
           </wd-input>
         </view>
         <view v-else class="info-row">
-          <text class="label">批号</text>
-          <view class="value">{{ form.lotCode }}</view>
+          <text class="label">
+            批号
+          </text>
+          <view class="value">
+            {{ form.lotCode }}
+          </view>
         </view>
         <view class="info-row">
-          <text class="label">品名</text>
+          <text class="label">
+            品名
+          </text>
           <view class="value-wrap">
             <wd-tag v-if="currentMaterial.gjFlag === 1" type="success">
               关键
@@ -572,41 +606,75 @@ onUnload(() => {
             <wd-tag v-if="currentMaterial.gzFlag === 1" type="warning">
               贵重
             </wd-tag>
-            <view class="value">{{ form.itemName }}</view>
+            <view class="value">
+              {{ form.itemName }}
+            </view>
           </view>
         </view>
         <view v-if="form.lotCode" class="info-row">
-          <text class="label">单据日期</text>
-          <view class="value">{{ form.transactionDateStr }}</view>
+          <text class="label">
+            单据日期
+          </text>
+          <view class="value">
+            {{ form.transactionDateStr }}
+          </view>
         </view>
         <template v-if="form.lotCode">
           <view class="info-row">
-            <text class="label">单据名称</text>
-            <view class="value">{{ form.docName }}</view>
+            <text class="label">
+              单据名称
+            </text>
+            <view class="value">
+              {{ form.docName }}
+            </view>
           </view>
           <view class="info-row">
-            <text class="label">单号</text>
-            <view class="value">{{ form.docNo }}</view>
+            <text class="label">
+              单号
+            </text>
+            <view class="value">
+              {{ form.docNo }}
+            </view>
           </view>
           <view v-if="['101', '102', '103'].includes(form.mb005 || '')" class="info-row">
-            <text class="label">关联工单</text>
-            <view class="value">{{ form.moNo }}</view>
+            <text class="label">
+              关联工单
+            </text>
+            <view class="value">
+              {{ form.moNo }}
+            </view>
           </view>
           <view v-else class="info-row">
-            <text class="label">关联订单</text>
-            <view class="value">{{ form.orderNo }}</view>
+            <text class="label">
+              关联订单
+            </text>
+            <view class="value">
+              {{ form.orderNo }}
+            </view>
           </view>
           <view class="info-row">
-            <text class="label">到货数量</text>
-            <view class="value">{{ form.nums }}</view>
+            <text class="label">
+              到货数量
+            </text>
+            <view class="value">
+              {{ form.nums }}
+            </view>
           </view>
           <view v-if="['105', '108'].includes(form.mb005 || '')" class="info-row">
-            <text class="label">原料供应商</text>
-            <view class="value">{{ form.supplierCode }}</view>
+            <text class="label">
+              原料供应商
+            </text>
+            <view class="value">
+              {{ form.supplierCode }}
+            </view>
           </view>
           <view class="info-row">
-            <text class="label">备注</text>
-            <view class="value">{{ form.remark }}</view>
+            <text class="label">
+              备注
+            </text>
+            <view class="value">
+              {{ form.remark }}
+            </view>
           </view>
         </template>
       </view>
@@ -673,7 +741,9 @@ onUnload(() => {
         <wd-table-column v-if="['101', '102'].includes(form.mb005 || '')" prop="inspectionFlag" label="推送检验" :width="100">
           <template #value="{ row }">
             <template v-if="!row._summary">
-              <text v-if="row.inspectionFlag === '1'" class="pushed-tag">已推送</text>
+              <text v-if="row.inspectionFlag === '1'" class="pushed-tag">
+                已推送
+              </text>
               <wd-button
                 v-else
                 size="small"

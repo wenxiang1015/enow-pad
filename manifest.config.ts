@@ -10,7 +10,7 @@
 import { defineManifestConfig } from '@uni-helper/vite-plugin-uni-manifest'
 
 export default defineManifestConfig({
-  'name': '宜侬',
+  'name': '宜侬-APP',
   'appid': '__UNI__C8090BD',
   'description': '',
   'versionName': '1.0.0',

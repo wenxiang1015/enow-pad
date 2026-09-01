@@ -1,3 +1,9 @@
+/** 排班检验项目（inspection_array 元素） */
+export interface MesLotDayLineInspectionItem {
+  label?: string
+  standard?: string
+}
+
 export interface MesLotDayLine {
   id?: number
   lotNo?: string
@@ -9,6 +15,8 @@ export interface MesLotDayLine {
   closeJson?: string
   firstJson?: string
   bcpArray?: string
+  /** JSON 数组：MesLotDayLineInspectionItem[] */
+  inspectionArray?: string
   createBy?: string
   createTime?: string
   wgNums?: number
@@ -28,6 +36,7 @@ export interface MesLotDayLine {
   wipTime?: string
   productNo?: string
   customerNo?: string
+  processNo?: string
   opNo?: string
   status?: string
   instanceId?: string
@@ -38,4 +47,5 @@ export interface MesLotDayLine {
   shTime?: string
   rejectReason?: string
   remark?: string
+  processId?: number
 }

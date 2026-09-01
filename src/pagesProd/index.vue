@@ -164,7 +164,7 @@ const kanbanEntryStyle = computed(() => {
                 <text class="ali-icon ali-shengchankanban text-7 text-white" />
               </view>
               <view>
-                <view class="mb-1 text-4 font-bold text-white">
+                <view class="mb-1 text-4 text-white font-bold">
                   生产现场看板
                 </view>
                 <view class="kanban-entry__desc text-2.5 leading-relaxed">

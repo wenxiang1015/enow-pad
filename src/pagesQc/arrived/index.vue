@@ -3,8 +3,8 @@ import type { Options } from '@/types/common/options'
 import type { TableData } from '@/types/common/tableData'
 import type { QcArrived } from '@/types/qc/arrived'
 import { onLoad, onPullDownRefresh, onUnload } from '@dcloudio/uni-app'
-import { useGlobalToast } from '@/composables/useGlobalToast'
 import { useSamplePrint } from '@/composables/qc/useSamplePrint'
+import { useGlobalToast } from '@/composables/useGlobalToast'
 import { ensureBluetoothScanReady } from '@/utils/bluetoothScan'
 import http from '@/utils/request'
 import { getOptionsLabel, hasPerms, navTo } from '@/utils/tools'
@@ -84,11 +84,11 @@ const pageChange = async (e: { value: number }) => {
 }
 
 const toItem = async (item: QcArrived) => {
-  // const connected = await ensurePrinterConnected()
-  // if (!connected) {
-  //   toast.error('打印机未连接')
-  //   return
-  // }
+  const connected = await ensurePrinterConnected()
+  if (!connected) {
+    toast.error('打印机未连接')
+    return
+  }
   navTo(`/pagesQc/arrived/save?id=${item.id}`)
 }
 
@@ -210,9 +210,15 @@ onPullDownRefresh(async () => {
       </wd-table-column>
       <wd-table-column prop="factory" label="工厂" align="center" :width="80">
         <template #value="{ row }">
-          <text v-if="row.factory === '0'">宜侬</text>
-          <text v-else-if="row.factory === '1'">瀛彩</text>
-          <text v-else>-</text>
+          <text v-if="row.factory === '0'">
+            宜侬
+          </text>
+          <text v-else-if="row.factory === '1'">
+            瀛彩
+          </text>
+          <text v-else>
+            -
+          </text>
         </template>
       </wd-table-column>
       <wd-table-column prop="docName" label="单据名称" :width="120" />
