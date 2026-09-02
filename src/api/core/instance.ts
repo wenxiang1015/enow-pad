@@ -57,9 +57,12 @@ export const alovaInstance = createAlova({
       method.config.headers['Content-Type'] = 'application/json'
     }
 
-    // Add timestamp to prevent caching for GET requests
-    if (method.type === 'GET' && CommonUtil.isObj(method.config.params)) {
-      method.config.params._t = Date.now()
+    // 预序列化 query，保证线上 query 与签名串一致
+    // （alova 默认 `${key}=${value}` 不编码，会与 encodeURIComponent 签串冲突，如 lotCode 含冒号）
+    if (CommonUtil.isObj(method.config.params)) {
+      if (method.type === 'GET')
+        method.config.params._t = Date.now()
+      method.config.params = serializeQueryParams(method.config.params)
     }
 
     // 与 enow-app 共用验签（须在 params/_t、Content-Type 就绪后计算）

@@ -9,24 +9,54 @@ export interface EnowSignHeaders {
 }
 
 /**
+ * 与 alova buildCompletedURL / luch-request buildURL 对齐的 param 编码。
+ * 完整 encode 后再还原 @ : $ , [ ]，空格用 +，避免 lotCode 含冒号时签串与线上 query 不一致。
+ */
+function encodeParam(val: string): string {
+  return encodeURIComponent(val)
+    .replace(/%40/g, '@')
+    .replace(/%3A/gi, ':')
+    .replace(/%24/g, '$')
+    .replace(/%2C/gi, ',')
+    .replace(/%20/g, '+')
+    .replace(/%5B/gi, '[')
+    .replace(/%5D/gi, ']')
+}
+
+function appendSerializedParam(parts: string[], val: unknown, key: string) {
+  if (val === null || val === undefined)
+    return
+
+  const values = Array.isArray(val) ? val : [val]
+  const paramKey = Array.isArray(val) ? `${key}[]` : key
+
+  values.forEach((item) => {
+    let encodedValue: string
+    if (item instanceof Date)
+      encodedValue = item.toISOString()
+    else if (typeof item === 'object')
+      encodedValue = JSON.stringify(item)
+    else
+      encodedValue = String(item)
+    parts.push(`${encodeParam(paramKey)}=${encodeParam(encodedValue)}`)
+  })
+}
+
+/**
  * 将 query 参数序列化为与实际请求 queryString 一致的字符串。
- * 必须 encodeURIComponent：微信/浏览器会把中文等编码后再发出，
- * 服务端 request.getQueryString() 拿到的是编码后的值。
+ * 中文等会编码；冒号等与浏览器/uni 发出的形态保持一致，供服务端 getQueryString() 验签。
  */
 export function serializeQueryParams(params?: Record<string, unknown> | string): string {
   if (!params)
     return ''
   if (typeof params === 'string')
     return params
-  return Object.keys(params)
-    .filter(key => params[key] !== undefined)
-    .map((key) => {
-      const value = params[key]
-      const encodedKey = encodeURIComponent(key)
-      const encodedValue = encodeURIComponent(value === null || value === undefined ? '' : String(value))
-      return `${encodedKey}=${encodedValue}`
-    })
-    .join('&')
+
+  const parts: string[] = []
+  Object.keys(params).forEach((key) => {
+    appendSerializedParam(parts, params[key], key)
+  })
+  return parts.join('&')
 }
 
 /**
