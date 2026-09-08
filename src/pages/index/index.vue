@@ -28,7 +28,7 @@ function handleThemeColorSelect(option: any) {
 </script>
 
 <template>
-  <wd-navbar title="首页">
+  <wd-navbar title="首页" safe-area-inset-top>
     <template #left>
       <view class="flex items-center gap-2">
         <text class="text-3 wot-text-text-secondary">

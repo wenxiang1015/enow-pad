@@ -1,16 +1,28 @@
 export interface InspectionStandardItem {
   label: string
   standard: string
+  upperLimit: string
+  lowerLimit: string
+  unit: string
 }
 
 export interface ProductionInspectionItem {
   label: string
+  upperLimit: string
+  lowerLimit: string
   value: string
+  unit: string
 }
+
+/** Align with PC production item maintenance */
+export const INSPECTION_UNIT_OPTIONS = ['℃', 'mm', 'g', 'kg', 'ml', '%'] as const
 
 export const normalizeInspectionItem = (item: any): InspectionStandardItem => ({
   label: item?.label != null ? String(item.label) : '',
   standard: item?.standard != null ? String(item.standard) : '',
+  upperLimit: item?.upperLimit != null ? String(item.upperLimit) : '',
+  lowerLimit: item?.lowerLimit != null ? String(item.lowerLimit) : '',
+  unit: item?.unit != null ? String(item.unit) : '',
 })
 
 export const parseInspectionArrayRaw = (raw?: string): InspectionStandardItem[] => {
@@ -39,7 +51,10 @@ export const parseProductionInspectionItemArray = (raw?: string): ProductionInsp
       return []
     return parsed.map(item => ({
       label: item?.label != null ? String(item.label) : '',
+      upperLimit: item?.upperLimit != null ? String(item.upperLimit) : '',
+      lowerLimit: item?.lowerLimit != null ? String(item.lowerLimit) : '',
       value: item?.value != null ? String(item.value) : '',
+      unit: item?.unit != null ? String(item.unit) : '',
     })).filter(item => item.label.trim())
   }
   catch {
@@ -51,11 +66,17 @@ export const buildProductionInspectionItems = (
   standards: InspectionStandardItem[],
   saved?: ProductionInspectionItem[],
 ): ProductionInspectionItem[] => {
-  const valueMap = new Map(saved?.map(item => [item.label, item.value]) ?? [])
-  return standards.map(item => ({
-    label: item.label,
-    value: valueMap.get(item.label) ?? '',
-  }))
+  const savedMap = new Map(saved?.map(item => [item.label, item]) ?? [])
+  return standards.map((item) => {
+    const prev = savedMap.get(item.label)
+    return {
+      label: item.label,
+      upperLimit: prev?.upperLimit ?? item.upperLimit ?? '',
+      lowerLimit: prev?.lowerLimit ?? item.lowerLimit ?? '',
+      value: prev?.value ?? '',
+      unit: prev?.unit ?? item.unit ?? '',
+    }
+  })
 }
 
 export const formatBcpLotCodes = (raw?: string) => {
@@ -76,8 +97,8 @@ export const formatBcpLotCodes = (raw?: string) => {
 }
 
 const SHIFT_LABELS: Record<string, string> = {
-  0: '\u767D\u73ED',
-  1: '\u591C\u73ED',
+  0: '白班',
+  1: '夜班',
 }
 
 export const formatShiftText = (value?: number | string) => {

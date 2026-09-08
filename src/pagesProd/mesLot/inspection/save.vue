@@ -12,10 +12,8 @@ import {
   buildProductionInspectionItems,
   formatBcpLotCodes,
   formatShiftText,
-
   parseInspectionArrayRaw,
   parseProductionInspectionItemArray,
-
 } from '@/utils/mesLotInspectionArray'
 import { resolvePageQueryId, resolvePageQueryParam } from '@/utils/pageContext'
 import http from '@/utils/request'
@@ -32,6 +30,14 @@ const toast = useGlobalToast()
 const loading = useGlobalLoading()
 const authStore = useAuthStore()
 const btnLoading = ref(false)
+
+const formatLimit = (limit?: string, unit?: string) => {
+  const v = String(limit ?? '').trim()
+  if (!v)
+    return '-'
+  const u = String(unit ?? '').trim()
+  return u ? `${v}${u}` : v
+}
 
 const form = reactive<ProductionInspection>({
   id: undefined,
@@ -80,10 +86,25 @@ const loadDayLine = async (dayLineId?: number) => {
   if (!dayLineId)
     return
   const res = await http.get<ApiResult<MesLotDayLine>>(`/production/mesLotDayLine/${dayLineId}`)
-  if (res.code === 200 && res.data) {
+  if (res.code === 200 && res.data)
     Object.assign(dayLine, res.data)
-    standardItems.value = parseInspectionArrayRaw(res.data.inspectionArray)
+}
+
+const loadItemStandards = async (itemCode?: string) => {
+  const code = String(itemCode ?? '').trim()
+  if (!code) {
+    standardItems.value = []
+    itemArray.value = []
+    return
+  }
+  const res = await http.get<ApiResult<{ itemArray?: string }>>(`/production/item/code/${encodeURIComponent(code)}`)
+  if (res.code === 200 && res.data) {
+    standardItems.value = parseInspectionArrayRaw(res.data.itemArray)
     itemArray.value = buildProductionInspectionItems(standardItems.value)
+  }
+  else {
+    standardItems.value = []
+    itemArray.value = []
   }
 }
 
@@ -95,9 +116,12 @@ const initItem = async (item: ProductionProcessVerification) => {
   applyVerificationContext(item)
   loading.loading('加载中...')
   try {
-    await loadDayLine(item.mesLotDayLineId)
+    await Promise.all([
+      loadDayLine(item.mesLotDayLineId),
+      loadItemStandards(item.itemCode),
+    ])
     if (!standardItems.value.length) {
-      toast.error('请先维护检验项目')
+      toast.error('请先维护产品检验项目')
       setTimeout(() => uni.navigateBack(), 800)
     }
   }
@@ -118,6 +142,7 @@ const initById = async (id: number) => {
     const verificationRes = await http.get<ApiResult<ProductionProcessVerification>>(`/production/verification/${res.data.verificationId}`)
     if (verificationRes.code === 200 && verificationRes.data)
       await loadDayLine(verificationRes.data.mesLotDayLineId)
+    await loadItemStandards(form.itemCode)
     const saved = parseProductionInspectionItemArray(res.data.itemArray)
     itemArray.value = buildProductionInspectionItems(standardItems.value, saved)
   }
@@ -145,7 +170,7 @@ const submit = async () => {
     return
   }
   if (!standardItems.value.length) {
-    toast.error('请先维护检验项目')
+    toast.error('请先维护产品检验项目')
     return
   }
 
@@ -162,7 +187,10 @@ const submit = async () => {
       verificationId: form.verificationId,
       itemArray: JSON.stringify(itemArray.value.map(item => ({
         label: item.label,
+        upperLimit: String(item.upperLimit ?? '').trim(),
+        lowerLimit: String(item.lowerLimit ?? '').trim(),
         value: String(item.value ?? '').trim(),
+        unit: String(item.unit ?? '').trim(),
       }))),
       remark: String(form.remark ?? '').trim(),
     }
@@ -262,14 +290,24 @@ onUnload(() => {
     </view>
     <wd-table :data="itemArray">
       <wd-table-column prop="label" label="检查项目" align="center" :width="180" />
-      <wd-table-column prop="standard" label="标准要求" align="center" :width="160">
-        <template #value="{ index }">
-          <text>{{ standardItems[index]?.standard || '-' }}</text>
+      <wd-table-column prop="upperLimit" label="上限" align="center" :width="120">
+        <template #value="{ row }">
+          {{ formatLimit(row.upperLimit, row.unit) }}
         </template>
       </wd-table-column>
-      <wd-table-column prop="value" label="巡检值" align="center" :width="180">
+      <wd-table-column prop="lowerLimit" label="下限" align="center" :width="120">
         <template #value="{ row }">
-          <wd-input v-model="row.value" type="number" />
+          {{ formatLimit(row.lowerLimit, row.unit) }}
+        </template>
+      </wd-table-column>
+      <wd-table-column prop="value" label="巡检值" align="center" :width="200">
+        <template #value="{ row }">
+          <view class="value-cell">
+            <wd-input v-model="row.value" type="number" />
+            <text class="unit-readonly">
+              {{ row.unit }}
+            </text>
+          </view>
         </template>
       </wd-table-column>
     </wd-table>
@@ -310,5 +348,18 @@ onUnload(() => {
   padding: 0 30rpx 30rpx;
   background: var(--wot-bg-card, #fff);
   z-index: 999;
+}
+
+.value-cell {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.unit-readonly {
+  min-width: 56rpx;
+  font-size: 24rpx;
+  color: var(--wot-text-secondary, #888);
+  flex-shrink: 0;
 }
 </style>

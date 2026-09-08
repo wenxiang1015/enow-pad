@@ -54,6 +54,28 @@ const itemTableData = computed(() => itemArray.map((item, index) => ({
   remark: item.remark || '-',
 })))
 
+const matchGuideLines = computed(() => {
+  const lines = [
+    `1. ${labels.matchGuideCustomer}`,
+    `2. ${labels.matchGuideItemCode}`,
+    `3. ${labels.matchGuidePriority}`,
+    `4. ${labels.matchGuideSegment}`,
+  ]
+
+  if (!itemArray.length)
+    return lines
+
+  itemArray.forEach((item, index) => {
+    const name = item.label || `${labels.itemPrefix}${index + 1}`
+    const typeLabel = getLotRuleItemTypeLabel(item.type)
+    const config = getLotRuleItemDetailText(item)
+    lines.push(`${index + 5}. 【${name}】${typeLabel}：${config}`)
+  })
+
+  lines.push(`${itemArray.length + 5}. ${labels.matchGuideTail}`)
+  return lines
+})
+
 const applyLotRule = (data: LotRule | null) => {
   lotRule.data = data
   itemArray.length = 0
@@ -128,6 +150,19 @@ onUnload(() => {
     <wd-empty v-if="!lotRule.data" :description="labels.empty" />
 
     <template v-else>
+      <view class="section-card match-guide">
+        <view class="section-card__title">
+          {{ labels.matchGuideTitle }}
+        </view>
+        <view
+          v-for="(line, index) in matchGuideLines"
+          :key="`match-guide-${index}`"
+          class="match-guide__line"
+        >
+          {{ line }}
+        </view>
+      </view>
+
       <wd-form :model="lotRule.data" :title-width="110">
         <wd-form-item :title="labels.customerName">
           {{ lotRule.data.customerName || '-' }}
@@ -238,6 +273,23 @@ onUnload(() => {
 .section-card__empty {
   font-size: 24rpx;
   color: #909399;
+}
+
+.match-guide {
+  background-color: #f4f8ff;
+  border-color: #c6dbff;
+}
+
+.match-guide__line {
+  margin-top: 10rpx;
+  font-size: 24rpx;
+  line-height: 1.6;
+  color: #606266;
+  word-break: break-all;
+
+  &:first-of-type {
+    margin-top: 0;
+  }
 }
 
 .rule-preview__bar {

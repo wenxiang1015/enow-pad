@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { ApiResult } from '@/types/common/apiResult'
 import type { MesLot } from '@/types/production/mesLot'
-import type { MesLotDayLine } from '@/types/production/mesLotDayLine'
 import type { MesLotBcpItem } from '@/types/production/mesLotBcp'
+import type { MesLotDayLine } from '@/types/production/mesLotDayLine'
 import type { Aql } from '@/types/qc/aql.'
 import type { CpInspection } from '@/types/qc/cpInspection'
 import type { CpStandard } from '@/types/qc/cpStandard'
@@ -94,6 +94,83 @@ const currentDayId = ref<number>()// 当前页的生产日排班ID
 const currentDayLine = reactive<MesLotDayLine>({})
 const bcpList = reactive<any[]>([])// 生产批上的半成品配置（上下限、比重）
 
+const computeGzlRow = (row: any) => {
+  const values = Object.keys(row)
+    .filter(key => key.startsWith('c_'))
+    .map(key => row[key])
+    .filter(value => value !== '' && value !== null && value !== undefined)
+    .map(value => Number(value))
+    .filter(value => !Number.isNaN(value))
+
+  if (!values.length) {
+    row.max = undefined
+    row.min = undefined
+    row.avg = undefined
+    return
+  }
+
+  row.max = Math.max(...values)
+  row.min = Math.min(...values)
+  row.avg = Number((values.reduce((sum, current) => sum + current, 0) / values.length).toFixed(2))
+}
+
+const computeGzlColumn = (groupItem: any, colIndex: number) => {
+  const jhlArray = groupItem.jhlArray || []
+  const bwRow = jhlArray.find((i: any) => i.value === 'bw')
+  const gwRow = jhlArray.find((i: any) => i.value === 'gw')
+  const nwRow = jhlArray.find((i: any) => i.value === 'nw')
+  const vRow = jhlArray.find((i: any) => i.value === 'v')
+  const key = `c_${colIndex}`
+
+  const bw = Number(bwRow?.[key])
+  const gw = Number(gwRow?.[key])
+  const nw = Number(nwRow?.[key])
+
+  let computedNw: number | undefined
+
+  // gzlType=0: 只填净重 -> 直接使用净重，仅计算体积
+  if (currentMaterialLot.gzlType === '0') {
+    if (!Number.isNaN(nw))
+      computedNw = nw
+  }
+
+  // gzlType=2: 瓶重 + 毛重 -> 净重 = 毛重 - 瓶重
+  if (currentMaterialLot.gzlType === '2') {
+    if (!Number.isNaN(bw) && !Number.isNaN(gw))
+      computedNw = Number((gw - bw).toFixed(2))
+  }
+
+  // gzlType=1: 净重 + 瓶重 -> 毛重 = 净重 + 瓶重
+  if (currentMaterialLot.gzlType === '1') {
+    if (!Number.isNaN(bw) && !Number.isNaN(nw)) {
+      const computedGw = Number((nw + bw).toFixed(2))
+      if (gwRow)
+        gwRow[key] = computedGw
+      computedNw = nw
+    }
+  }
+
+  if (nwRow)
+    nwRow[key] = computedNw
+
+  const gravity = Number(groupItem.gravity)
+  if (vRow) {
+    if (computedNw !== undefined && !Number.isNaN(gravity) && gravity !== 0)
+      vRow[key] = Number((computedNw / gravity).toFixed(2))
+    else
+      vRow[key] = undefined
+  }
+
+  for (const row of jhlArray)
+    computeGzlRow(row)
+}
+
+const recomputeJhlGroupGzl = (groupItem: any) => {
+  const count = Number(currentMaterialLot.gzlCount || 0)
+  for (let i = 1; i <= count; i++)
+    computeGzlColumn(groupItem, i)
+}
+
 const applyBcpConfig = (groupItem: any, md003: string | number) => {
   const item = bcpList.find(row => String(row.md003) === String(md003))
   if (!item) {
@@ -158,7 +235,10 @@ const rebuildQbArray = () => {
 
 const resolveProductCode = () => {
   const mb005 = currentMaterialLot.mb005 || currentMesLot.mb005
-  if (mb005 === '102')
+  // 与后台 mesLotDayLine/detail 一致：mb005 可能是数字 102。
+  // 若用 === '102'，会误走 productNo，导致 Pad/后台拉到不同 finishedOp，
+  // 出现「Pad 有包装防护、后台没有」等项不一致。
+  if (String(mb005) === '102')
     return currentMaterialLot.itemCode
   return currentMesLot.productNo
 }
@@ -332,82 +412,6 @@ const loadDayLine = async (dayId?: number) => {
     Object.assign(currentDayLine, dayRes.data)
 }
 
-const computeGzlRow = (row: any) => {
-  const values = Object.keys(row)
-    .filter(key => key.startsWith('c_'))
-    .map(key => row[key])
-    .filter(value => value !== '' && value !== null && value !== undefined)
-    .map(value => Number(value))
-    .filter(value => !Number.isNaN(value))
-
-  if (!values.length) {
-    row.max = undefined
-    row.min = undefined
-    row.avg = undefined
-    return
-  }
-
-  row.max = Math.max(...values)
-  row.min = Math.min(...values)
-  row.avg = Number((values.reduce((sum, current) => sum + current, 0) / values.length).toFixed(2))
-}
-const computeGzlColumn = (groupItem: any, colIndex: number) => {
-  const jhlArray = groupItem.jhlArray || []
-  const bwRow = jhlArray.find((i: any) => i.value === 'bw')
-  const gwRow = jhlArray.find((i: any) => i.value === 'gw')
-  const nwRow = jhlArray.find((i: any) => i.value === 'nw')
-  const vRow = jhlArray.find((i: any) => i.value === 'v')
-  const key = `c_${colIndex}`
-
-  const bw = Number(bwRow?.[key])
-  const gw = Number(gwRow?.[key])
-  const nw = Number(nwRow?.[key])
-
-  let computedNw: number | undefined
-
-  // gzlType=0: 只填净重 -> 直接使用净重，仅计算体积
-  if (currentMaterialLot.gzlType === '0') {
-    if (!Number.isNaN(nw))
-      computedNw = nw
-  }
-
-  // gzlType=2: 瓶重 + 毛重 -> 净重 = 毛重 - 瓶重
-  if (currentMaterialLot.gzlType === '2') {
-    if (!Number.isNaN(bw) && !Number.isNaN(gw))
-      computedNw = Number((gw - bw).toFixed(2))
-  }
-
-  // gzlType=1: 净重 + 瓶重 -> 毛重 = 净重 + 瓶重
-  if (currentMaterialLot.gzlType === '1') {
-    if (!Number.isNaN(bw) && !Number.isNaN(nw)) {
-      const computedGw = Number((nw + bw).toFixed(2))
-      if (gwRow)
-        gwRow[key] = computedGw
-      computedNw = nw
-    }
-  }
-
-  if (nwRow)
-    nwRow[key] = computedNw
-
-  const gravity = Number(groupItem.gravity)
-  if (vRow) {
-    if (computedNw !== undefined && !Number.isNaN(gravity) && gravity !== 0)
-      vRow[key] = Number((computedNw / gravity).toFixed(2))
-    else
-      vRow[key] = undefined
-  }
-
-  for (const row of jhlArray)
-    computeGzlRow(row)
-}
-
-const recomputeJhlGroupGzl = (groupItem: any) => {
-  const count = Number(currentMaterialLot.gzlCount || 0)
-  for (let i = 1; i <= count; i++)
-    computeGzlColumn(groupItem, i)
-}
-
 const handleGzlInput = (groupItem: any, row: any, colIndex: number) => {
   computeGzlColumn(groupItem, colIndex)
 }
@@ -465,6 +469,8 @@ const confirmLot = async (params: { lotNo: string, lotCode: string }) => {
 
   tabs.length = 0
   tabs.push({ label: '外观', key: 'wg', value: wgNums, wgKey, types: ['外观检验', '感官指标'] })
+  // 功能页含「包装防护」。后台详情若只读 finishedOp 且模板缺该项，会看不到；
+  // 详情页需合并巡检 itemArray，见 mesLotDayLine/detail.vue mergeInspectionItemsIntoStand。
   tabs.push({ label: '功能', key: 'gn', value: gnNums, gnKey, types: ['功能检验', '包装防护'] })
 
   for (const level_ of levelOptions) {

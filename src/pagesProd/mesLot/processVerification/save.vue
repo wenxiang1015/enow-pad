@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import type { FormSchema } from '@wot-ui/ui'
 import type { ApiResult } from '@/types/common/apiResult'
 import type { Options } from '@/types/common/options'
-import type { E10Lot } from '@/types/qc/e10Lot'
 import type { MesLot } from '@/types/production/mesLot'
 import type { ProductionProcessVerification } from '@/types/production/processVerification'
-import { zodAdapter, type FormSchema } from '@wot-ui/ui'
+import type { E10Lot } from '@/types/qc/e10Lot'
+import { zodAdapter } from '@wot-ui/ui'
 import { z } from 'zod'
 import { useGlobalLoading } from '@/composables/useGlobalLoading'
 import { useGlobalToast } from '@/composables/useGlobalToast'
@@ -61,6 +62,7 @@ const toast = useGlobalToast()
 const loading = useGlobalLoading()
 const authStore = useAuthStore()
 const { currentThemeColor } = useManualTheme()
+const bcpSyncLoading = ref(false)
 const syncIconColor = computed(() => (bcpSyncLoading.value ? '#bbb' : currentThemeColor.value.primary))
 const btnLoading = ref(false)
 const formRef = ref()
@@ -68,7 +70,6 @@ const scList = ref<ScRow[]>([])
 const e10LotList = ref<E10Lot[]>([])
 const bcpArray = reactive<BcpRow[]>([])
 const bomArray = reactive<any[]>([])
-const bcpSyncLoading = ref(false)
 const currentMesLot = reactive<MesLot>({})
 const activeBcpRow = ref<BcpRow | null>(null)
 
@@ -85,6 +86,28 @@ const shiftOptions: Options[] = [
   { value: '1', label: '晚班' },
 ]
 
+const formatDateOnly = (date: Date) => {
+  const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`)
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+/** 08:30 ~ 20:30 为白班；20:30 ~ 次日 08:30 为晚班（晚班跨日归属前一天） */
+const inferAttributionFromNow = (): { attributionDate: string, shift: '0' | '1' } => {
+  const now = new Date()
+  const minutes = now.getHours() * 60 + now.getMinutes()
+  const dayShiftStart = 8 * 60 + 30
+  const nightShiftStart = 20 * 60 + 30
+
+  if (minutes >= nightShiftStart)
+    return { attributionDate: formatDateOnly(now), shift: '1' }
+  if (minutes < dayShiftStart) {
+    const prev = new Date(now)
+    prev.setDate(prev.getDate() - 1)
+    return { attributionDate: formatDateOnly(prev), shift: '1' }
+  }
+  return { attributionDate: formatDateOnly(now), shift: '0' }
+}
+
 const bcpUnitOptions: Options[] = [
   { value: 'g', label: 'g' },
   { value: 'ml', label: 'ml' },
@@ -99,7 +122,7 @@ const form = reactive<ProcessVerificationForm>({
   lotId: '',
   batchNumber: '',
   attributionDate: '',
-  shift: '0',
+  shift: '',
   netContent: '',
   standardCapacity: '',
   standardNums: undefined,
@@ -183,27 +206,6 @@ const batchOptions = computed(() => {
   })
   return options
 })
-
-const formatDateOnly = (date: Date) => {
-  const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`)
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-}
-
-const inferAttributionFromNow = (): { attributionDate: string, shift: '0' | '1' } => {
-  const now = new Date()
-  const minutes = now.getHours() * 60 + now.getMinutes()
-  const dayShiftStart = 8 * 60 + 30
-  const nightShiftStart = 20 * 60 + 30
-
-  if (minutes >= nightShiftStart)
-    return { attributionDate: formatDateOnly(now), shift: '1' }
-  if (minutes < dayShiftStart) {
-    const prev = new Date(now)
-    prev.setDate(prev.getDate() - 1)
-    return { attributionDate: formatDateOnly(prev), shift: '1' }
-  }
-  return { attributionDate: formatDateOnly(now), shift: '0' }
-}
 
 const syncProductInfo = () => {
   const row = scList.value.find(
@@ -750,7 +752,9 @@ onUnload(() => {
 
   <view v-if="hasSelection && bcpArray.length" class="bcp-section">
     <view class="bcp-title-row">
-      <text class="bcp-title">半成品灌装量</text>
+      <text class="bcp-title">
+        半成品灌装量
+      </text>
       <view
         class="bcp-sync-btn"
         :class="{ 'bcp-sync-btn--loading': bcpSyncLoading }"
@@ -767,7 +771,9 @@ onUnload(() => {
         <template #value="{ row }">
           <view class="bcp-limit-cell">
             <wd-input v-model="row.upperLimit" type="digit" />
-            <text class="bcp-unit" :style="{ color: currentThemeColor.primary }" @click="openBcpUnitPicker(row)">{{ row.unit || '单位' }}</text>
+            <text class="bcp-unit" :style="{ color: currentThemeColor.primary }" @click="openBcpUnitPicker(row)">
+              {{ row.unit || '单位' }}
+            </text>
           </view>
         </template>
       </wd-table-column>
@@ -775,7 +781,9 @@ onUnload(() => {
         <template #value="{ row }">
           <view class="bcp-limit-cell">
             <wd-input v-model="row.lowerLimit" type="digit" />
-            <text class="bcp-unit-readonly">{{ row.unit }}</text>
+            <text class="bcp-unit-readonly">
+              {{ row.unit }}
+            </text>
           </view>
         </template>
       </wd-table-column>
@@ -789,8 +797,6 @@ onUnload(() => {
 
   <view class="bottom-btn">
     <wd-button block :loading="btnLoading" @click="submit">
-      
-      
       提交
     </wd-button>
   </view>

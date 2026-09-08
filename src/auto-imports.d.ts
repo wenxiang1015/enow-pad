@@ -9,6 +9,7 @@ declare global {
   const Apis: typeof import('./api/index')['Apis']
   const CommonUtil: typeof import('@wot-ui/ui')['CommonUtil']
   const EffectScope: typeof import('vue')['EffectScope']
+  const INSPECTION_UNIT_OPTIONS: typeof import('./utils/mesLotInspectionArray')['INSPECTION_UNIT_OPTIONS']
   const MES_LOT_DAY_LINE_JSON_STATUS: typeof import('./utils/mesLotDayLineJson')['MES_LOT_DAY_LINE_JSON_STATUS']
   const acceptHMRUpdate: typeof import('pinia')['acceptHMRUpdate']
   const add: typeof import('./utils/number')['add']
@@ -25,6 +26,7 @@ declare global {
   const canSubmitMesLotDayLineJson: typeof import('./utils/mesLotDayLineJson')['canSubmitMesLotDayLineJson']
   const clearDictData: typeof import('./utils/tools')['clearDictData']
   const clearImageUploadBusy: typeof import('./utils/imageUploadBusy')['clearImageUploadBusy']
+  const clearLocalAuthSession: typeof import('./utils/authSession')['clearLocalAuthSession']
   const clearMesLotDayLineJsonRejectInfo: typeof import('./utils/mesLotDayLineJson')['clearMesLotDayLineJsonRejectInfo']
   const computed: typeof import('vue')['computed']
   const computedAsync: typeof import('@vueuse/core')['computedAsync']
@@ -82,6 +84,8 @@ declare global {
   const getOptionsLabel: typeof import('./utils/tools')['getOptionsLabel']
   const getOptionsLabels: typeof import('./utils/tools')['getOptionsLabels']
   const h: typeof import('vue')['h']
+  const handleUnauthorizedSession: typeof import('./utils/authSession')['handleUnauthorizedSession']
+  const hasLocalAuthToken: typeof import('./utils/authSession')['hasLocalAuthToken']
   const hasMaintainedInspectionArray: typeof import('./utils/mesLotInspectionArray')['hasMaintainedInspectionArray']
   const hasPerms: typeof import('./utils/tools')['hasPerms']
   const hasRole: typeof import('./utils/tools')['hasRole']
@@ -427,6 +431,7 @@ declare module 'vue' {
     readonly Apis: UnwrapRef<typeof import('./api/index')['Apis']>
     readonly CommonUtil: UnwrapRef<typeof import('@wot-ui/ui')['CommonUtil']>
     readonly EffectScope: UnwrapRef<typeof import('vue')['EffectScope']>
+    readonly INSPECTION_UNIT_OPTIONS: UnwrapRef<typeof import('./utils/mesLotInspectionArray')['INSPECTION_UNIT_OPTIONS']>
     readonly MES_LOT_DAY_LINE_JSON_STATUS: UnwrapRef<typeof import('./utils/mesLotDayLineJson')['MES_LOT_DAY_LINE_JSON_STATUS']>
     readonly acceptHMRUpdate: UnwrapRef<typeof import('pinia')['acceptHMRUpdate']>
     readonly add: UnwrapRef<typeof import('./utils/number')['add']>
@@ -442,6 +447,7 @@ declare module 'vue' {
     readonly canEditMesLotDayLineJson: UnwrapRef<typeof import('./utils/mesLotDayLineJson')['canEditMesLotDayLineJson']>
     readonly canSubmitMesLotDayLineJson: UnwrapRef<typeof import('./utils/mesLotDayLineJson')['canSubmitMesLotDayLineJson']>
     readonly clearDictData: UnwrapRef<typeof import('./utils/tools')['clearDictData']>
+    readonly clearLocalAuthSession: UnwrapRef<typeof import('./utils/authSession')['clearLocalAuthSession']>
     readonly clearMesLotDayLineJsonRejectInfo: UnwrapRef<typeof import('./utils/mesLotDayLineJson')['clearMesLotDayLineJsonRejectInfo']>
     readonly computed: UnwrapRef<typeof import('vue')['computed']>
     readonly computedAsync: UnwrapRef<typeof import('@vueuse/core')['computedAsync']>
@@ -498,6 +504,8 @@ declare module 'vue' {
     readonly getOptionsLabel: UnwrapRef<typeof import('./utils/tools')['getOptionsLabel']>
     readonly getOptionsLabels: UnwrapRef<typeof import('./utils/tools')['getOptionsLabels']>
     readonly h: UnwrapRef<typeof import('vue')['h']>
+    readonly handleUnauthorizedSession: UnwrapRef<typeof import('./utils/authSession')['handleUnauthorizedSession']>
+    readonly hasLocalAuthToken: UnwrapRef<typeof import('./utils/authSession')['hasLocalAuthToken']>
     readonly hasMaintainedInspectionArray: UnwrapRef<typeof import('./utils/mesLotInspectionArray')['hasMaintainedInspectionArray']>
     readonly hasPerms: UnwrapRef<typeof import('./utils/tools')['hasPerms']>
     readonly hasRole: UnwrapRef<typeof import('./utils/tools')['hasRole']>

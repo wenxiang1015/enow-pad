@@ -7,8 +7,7 @@
  * @FilePath: /wot-starter/src/api/core/handlers.ts
  */
 import type { Method } from 'alova'
-import router from '@/router'
-import { useAuthStore } from '@/store/authStore'
+import { handleUnauthorizedSession } from '@/utils/authSession'
 import { isEnowSignErrorMessage } from '@/utils/sign'
 
 // Custom error class for API errors
@@ -34,6 +33,11 @@ interface ApiResponse {
   more?: boolean
 }
 
+function throwUnauthorized(message: string, code: number, data?: unknown): never {
+  handleUnauthorizedSession(message)
+  throw new ApiError(message, code, data)
+}
+
 // Handle successful responses
 export async function handleAlovaResponse(
   response: UniApp.RequestSuccessCallbackResult | UniApp.UploadFileSuccessCallbackResult | UniApp.DownloadSuccessData,
@@ -42,16 +46,9 @@ export async function handleAlovaResponse(
   // Extract status code and data from UniApp response
   const { statusCode, data } = response as UniNamespace.RequestSuccessCallbackResult
 
-  // 处理401/403错误（如果不是在handleAlovaResponse中处理的）
-  if ((statusCode === 401 || statusCode === 403)) {
-    useAuthStore().clearSession()
-    globalToast.error({ msg: '登录已过期，请重新登录！', duration: 500 })
-    const timer = setTimeout(() => {
-      clearTimeout(timer)
-      router.replaceAll({ name: 'login' })
-    }, 500)
-
-    throw new ApiError('登录已过期，请重新登录！', statusCode, data)
+  // HTTP 401/403
+  if (statusCode === 401 || statusCode === 403) {
+    throwUnauthorized('登录已过期，请重新登录', statusCode, data)
   }
 
   // Handle HTTP error status codes
@@ -65,6 +62,11 @@ export async function handleAlovaResponse(
   // Log response in development
   if (import.meta.env.MODE === 'development') {
     console.log('[Alova Response]', json)
+  }
+
+  // 若依鉴权失败常见：HTTP 200 + 业务 code 401
+  if (typeof json?.code === 'number' && json.code === 401) {
+    throwUnauthorized(json.msg || '登录已过期，请重新登录', 401, json)
   }
 
   // 验签失败（HTTP 仍可能为 200，业务 code 非 200）
@@ -99,15 +101,9 @@ export function handleAlovaError(error: any, method: Method) {
     console.error('[Alova Error]', error, method)
   }
 
-  // 处理401/403错误（如果不是在handleAlovaResponse中处理的）
+  // 处理401/403（含业务 code）
   if (error instanceof ApiError && (error.code === 401 || error.code === 403)) {
-    useAuthStore().clearSession()
-    globalToast.error({ msg: '登录已过期，请重新登录！', duration: 500 })
-    const timer = setTimeout(() => {
-      clearTimeout(timer)
-      router.replaceAll({ name: 'login' })
-    }, 500)
-    throw new ApiError('登录已过期，请重新登录！', error.code, error.data)
+    throwUnauthorized(error.message || '登录已过期，请重新登录', error.code, error.data)
   }
 
   // Handle different types of errors

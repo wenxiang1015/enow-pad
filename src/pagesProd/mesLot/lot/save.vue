@@ -1,11 +1,21 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
+import type { FormSchema } from '@wot-ui/ui'
 import type { ApiResult } from '@/types/common/apiResult'
+import type { LotRule } from '@/types/production/lotRule'
+import type { LotRuleItem } from '@/types/production/lotRuleItem'
+import type { MesLot } from '@/types/production/mesLot'
 import type { E10Lot } from '@/types/qc/e10Lot'
-import { zodAdapter, type FormSchema } from '@wot-ui/ui'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
+import { zodAdapter } from '@wot-ui/ui'
 import { z } from 'zod'
 import { useGlobalLoading } from '@/composables/useGlobalLoading'
 import { useGlobalToast } from '@/composables/useGlobalToast'
+import {
+  buildLotRuleDescription,
+  buildLotRulePreviewText,
+  parseLotRuleItems,
+  validateLotCode,
+} from '@/utils/production/lotRuleValidate'
 import http from '@/utils/request'
 
 definePage({
@@ -29,6 +39,26 @@ const form = reactive<E10Lot>({
   gzlCount: 10,
   gzlType: '0',
   remark: '',
+  customerId: undefined,
+  mb005: '',
+})
+
+const lotRule = reactive<{ data: LotRule | null }>({ data: null })
+const lotRuleItems = reactive<LotRuleItem[]>([])
+const lotRuleInvalid = ref(false)
+
+const showLotRule = computed(() => lotRuleItems.length > 0 || !!lotRule.data)
+const lotRuleText = computed(() => {
+  if (lotRule.data?.description)
+    return lotRule.data.description
+  if (lotRuleItems.length)
+    return buildLotRuleDescription(lotRuleItems)
+  return lotRule.data?.name || ''
+})
+const lotRuleExample = computed(() => {
+  if (!lotRuleItems.length)
+    return ''
+  return buildLotRulePreviewText(lotRuleItems)
 })
 
 const isFilled = (value: unknown) => value !== '' && value !== null && value !== undefined
@@ -39,6 +69,56 @@ const schema: FormSchema = zodAdapter(
     gzlCount: z.any().refine(isFilled, '请填写罐装量采集次数'),
   }) as Parameters<typeof zodAdapter>[0],
 )
+
+const resetLotRule = () => {
+  lotRule.data = null
+  lotRuleItems.length = 0
+  lotRuleInvalid.value = false
+}
+
+const loadLotRule = async (customerId?: number, mb005?: string) => {
+  resetLotRule()
+  if (!customerId || !mb005)
+    return
+
+  try {
+    const res: ApiResult<LotRule | null> = await http.get('/production/lotRule/getByParams', {
+      customerId,
+      mb005,
+    }, { skipLoading: true })
+
+    if (res.code !== 200 || !res.data)
+      return
+    console.log(res.data)
+    lotRule.data = res.data
+    lotRuleItems.length = 0
+    lotRuleItems.push(...parseLotRuleItems(res.data.itemArray))
+  }
+  catch {
+    resetLotRule()
+  }
+}
+
+const resolveMesLotContext = async (lotNo?: string) => {
+  const targetLotNo = lotNo || form.lotNo
+  if (!targetLotNo)
+    return
+
+  try {
+    const mesLotRes: ApiResult<MesLot> = await http.get(
+      `/production/mesLot/getByLotNo/${targetLotNo}`,
+      undefined,
+      { skipLoading: true },
+    )
+    if (mesLotRes.code === 200 && mesLotRes.data) {
+      form.customerId = mesLotRes.data.customerId
+      form.mb005 = mesLotRes.data.mb005 || ''
+    }
+  }
+  catch {
+    // ignore
+  }
+}
 
 const init = async (id: number) => {
   if (!id)
@@ -57,7 +137,12 @@ const init = async (id: number) => {
         gzlCount: res.data.gzlCount ?? 10,
         gzlType: res.data.gzlType || '0',
         remark: res.data.remark || '',
+        customerId: res.data.customerId,
+        mb005: res.data.mb005 || '',
       })
+      if (!form.customerId || !form.mb005)
+        await resolveMesLotContext(form.lotNo)
+      await loadLotRule(form.customerId, form.mb005)
     }
   }
   finally {
@@ -65,14 +150,53 @@ const init = async (id: number) => {
   }
 }
 
-const initItem = (lotNo: string) => {
+const initItem = async (lotNo: string) => {
   form.lotNo = lotNo || ''
+  await resolveMesLotContext(form.lotNo)
+  await loadLotRule(form.customerId, form.mb005)
+}
+
+const clearLotRuleInvalid = () => {
+  lotRuleInvalid.value = false
+}
+
+const navigateToLotRuleDetail = () => {
+  if (!showLotRule.value)
+    return
+
+  const query: string[] = []
+  if (lotRule.data?.id) {
+    query.push(`id=${lotRule.data.id}`)
+  }
+  else {
+    const customerId = form.customerId
+    const type = form.mb005
+    if (!customerId || !type) {
+      toast.error('缺少客户或类型信息，无法查看批次规则')
+      return
+    }
+    query.push(`customerId=${customerId}`, `type=${type}`)
+  }
+
+  uni.navigateTo({
+    url: `/pagesProd/lotRule/detail?${query.join('&')}`,
+  })
 }
 
 const submit = async () => {
   const formRes = await formRef.value?.validate()
   if (!formRes?.valid)
     return
+
+  if (lotRuleItems.length) {
+    const lotRuleResult = validateLotCode(form.lotCode || '', lotRuleItems)
+    if (!lotRuleResult.valid) {
+      lotRuleInvalid.value = true
+      toast.error(lotRuleResult.message || '物料批不符合批次规则')
+      return
+    }
+  }
+  lotRuleInvalid.value = false
 
   btnLoading.value = true
   try {
@@ -122,8 +246,23 @@ onUnload(() => {
     <wd-form-item title="生产批" prop="lotNo">
       {{ form.lotNo }}
     </wd-form-item>
+    <wd-form-item
+      v-if="showLotRule"
+      title="批次规则"
+      is-link
+      @click="navigateToLotRuleDetail"
+    >
+      <view class="lot-rule-tip" :class="{ 'is-invalid': lotRuleInvalid }">
+        <view class="lot-rule-tip__text">
+          {{ lotRuleText }}
+        </view>
+        <view v-if="lotRuleExample" class="lot-rule-tip__example">
+          示例：{{ lotRuleExample }}
+        </view>
+      </view>
+    </wd-form-item>
     <wd-form-item title="物料批" prop="lotCode">
-      <wd-input v-model="form.lotCode" />
+      <wd-input v-model="form.lotCode" @input="clearLotRuleInvalid" />
     </wd-form-item>
     <wd-form-item title="罐装量采集次数" prop="gzlCount">
       <wd-input v-model="form.gzlCount" type="digit" />
@@ -141,6 +280,30 @@ onUnload(() => {
 </template>
 
 <style lang="scss" scoped>
+.lot-rule-tip {
+  width: 100%;
+  padding: 12rpx 16rpx;
+  font-size: 24rpx;
+  line-height: 1.5;
+  color: var(--wot-color-content);
+  background-color: var(--wot-color-bg);
+  border: 1px solid var(--wot-border-light);
+  border-radius: 8rpx;
+  box-sizing: border-box;
+
+  &.is-invalid {
+    color: var(--wot-danger-main);
+    background-color: var(--wot-danger-surface);
+    border-color: var(--wot-danger-main);
+  }
+}
+
+.lot-rule-tip__example {
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  opacity: 0.85;
+}
+
 .bottom-btn {
   position: fixed;
   left: 0;

@@ -179,20 +179,6 @@ const navigateToMaterial = async (item: ProductionProcessVerification) => {
   })
 }
 
-const navigateToInspectionArray = (item: ProductionProcessVerification) => {
-  const dayLineId = item.mesLotDayLineId
-  if (!dayLineId) {
-    toast.error('未找到排班信息')
-    return
-  }
-  uni.navigateTo({
-    url: '/pagesProd/mesLot/inspectionArray',
-    success: (res) => {
-      res.eventChannel.emit('init', dayLineId)
-    },
-  })
-}
-
 const navigateToSample = async (item: ProductionProcessVerification) => {
   const mesLot = await requireMesLot(item)
   if (!mesLot)
@@ -385,15 +371,15 @@ const handleDelete = async (row: ProductionProcessVerification) => {
 const navigateToInspection = async (item: ProductionProcessVerification) => {
   if (!item.id)
     return
-  const dayLineId = item.mesLotDayLineId
-  if (!dayLineId) {
-    toast.error('未找到排班信息')
+  const itemCode = String(item.itemCode ?? '').trim()
+  if (!itemCode) {
+    toast.error('缺少产品代码')
     return
   }
   try {
-    const res = await http.get<ApiResult<{ inspectionArray?: string }>>(`/production/mesLotDayLine/${dayLineId}`)
-    if (res.code !== 200 || !hasMaintainedInspectionArray(res.data?.inspectionArray)) {
-      toast.error('请先维护检验项目')
+    const res = await http.get<ApiResult<{ itemArray?: string }>>(`/production/item/code/${encodeURIComponent(itemCode)}`)
+    if (res.code !== 200 || !hasMaintainedInspectionArray(res.data?.itemArray)) {
+      toast.error('请先维护产品检验项目')
       return
     }
   }
@@ -589,16 +575,6 @@ onPullDownRefresh(handleRefresh)
         <view
           class="table-op-btn table-op-btn-inspection"
           @click="navigateToMaterial(item)"
-        >
-          <wd-icon name="menu-unfold" color="#4b8f86" size="20px" />
-        </view>
-      </template>
-    </wd-table-column>
-    <wd-table-column prop="id" label="检验项目" align="center" :width="90">
-      <template #value="{ row: item }">
-        <view
-          class="table-op-btn table-op-btn-inspection"
-          @click="navigateToInspectionArray(item)"
         >
           <wd-icon name="menu-unfold" color="#4b8f86" size="20px" />
         </view>

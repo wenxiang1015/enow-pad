@@ -151,15 +151,15 @@ const navigateToSave = async (row?: ProductionInspection) => {
     })
     return
   }
-  const dayLineId = processContext.mesLotDayLineId
-  if (!dayLineId) {
-    toast.error('未找到排班信息')
+  const itemCode = String(processContext.itemCode ?? '').trim()
+  if (!itemCode) {
+    toast.error('缺少产品代码')
     return
   }
   try {
-    const res = await http.get<ApiResult<{ inspectionArray?: string }>>(`/production/mesLotDayLine/${dayLineId}`)
-    if (res.code !== 200 || !hasMaintainedInspectionArray(res.data?.inspectionArray)) {
-      toast.error('请先维护检验项目')
+    const res = await http.get<ApiResult<{ itemArray?: string }>>(`/production/item/code/${encodeURIComponent(itemCode)}`)
+    if (res.code !== 200 || !hasMaintainedInspectionArray(res.data?.itemArray)) {
+      toast.error('请先维护产品检验项目')
       return
     }
   }

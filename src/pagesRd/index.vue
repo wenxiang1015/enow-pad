@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { hasPerms, navTo } from '@/utils/tools'
+import { navTo } from '@/utils/tools'
 
 definePage({
   name: 'pagesRdIndex',
@@ -16,7 +16,7 @@ const { currentThemeColor } = useManualTheme()
     <view class="mx-3">
       <view class="grid grid-cols-2 gap-3">
         <view
-          v-if="hasPerms('rd:stability:list')"
+
           class="rounded-2 bg-white p-4 text-center shadow-sm dark:bg-[var(--wot-dark-background2)]"
           @click="navTo('/pagesRd/stability/index')"
         >

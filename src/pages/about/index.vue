@@ -28,7 +28,7 @@ const logOut = () => {
 </script>
 
 <template>
-  <wd-navbar title="我的">
+  <wd-navbar title="我的" safe-area-inset-top>
     <template #right>
       <wd-button type="primary" size="small" plain @click="logOut">
         退出

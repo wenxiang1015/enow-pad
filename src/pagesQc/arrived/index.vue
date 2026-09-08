@@ -84,12 +84,11 @@ const pageChange = async (e: { value: number }) => {
 }
 
 const toItem = async (item: QcArrived) => {
+  navTo(`/pagesQc/arrived/save?id=${item.id}`)
   const connected = await ensurePrinterConnected()
   if (!connected) {
     toast.error('打印机未连接')
-    return
   }
-  navTo(`/pagesQc/arrived/save?id=${item.id}`)
 }
 
 const scanQrCode = async () => {

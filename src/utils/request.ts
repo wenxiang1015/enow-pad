@@ -1,5 +1,6 @@
 import type { RequestBody } from 'alova'
 import { alovaInstance } from '@/api/core/instance'
+import { handleUnauthorizedSession } from '@/utils/authSession'
 import { buildEnowSignHeaders, isEnowSignErrorMessage, resolveSignPath } from '@/utils/sign'
 
 /** Optional settings aligned with enow-app luch-request usage */
@@ -139,8 +140,18 @@ export const http = {
           timeout: extra?.timeout ?? 30000,
           success: (res) => {
             try {
+              if (res.statusCode === 401 || res.statusCode === 403) {
+                handleUnauthorizedSession('登录已过期，请重新登录')
+                reject(new Error('登录已过期，请重新登录'))
+                return
+              }
               const data = typeof res.data === 'string' ? JSON.parse(res.data) : res.data
               const biz = data as { code?: number, msg?: string }
+              if (biz && typeof biz.code === 'number' && biz.code === 401) {
+                handleUnauthorizedSession(biz.msg || '登录已过期，请重新登录')
+                reject(data)
+                return
+              }
               if (biz && typeof biz.code === 'number' && biz.code !== 200 && isEnowSignErrorMessage(biz.msg)) {
                 uni.showModal({
                   title: '安全校验失败',
