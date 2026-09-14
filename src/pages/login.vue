@@ -23,12 +23,12 @@ definePage({
   },
 })
 
-const PORTRAIT_BG = '/static/loginBC_1080x1882.9.png'
-const LANDSCAPE_BG = '/static/loginBC2.png'
-const PORTRAIT_SIZE = { width: 1080, height: 1882 }
+const PORTRAIT_BG = '/static/loginBc_s.png'
+const LANDSCAPE_BG = '/static/loginBc_h.png'
+const PORTRAIT_SIZE = { width: 941, height: 1672 }
 const LANDSCAPE_SIZE = { width: 1448, height: 1086 }
-const FORM_TOP_RATIO = 0.535
-const PORTRAIT_FORM_MAX_WIDTH = 420
+const FORM_TOP_RATIO = 0.36
+const PORTRAIT_CARD_MAX_WIDTH = 420
 const LANDSCAPE_CARD_MAX_WIDTH = 400
 const LANDSCAPE_CARD_MIN_WIDTH = 320
 const FORM_MIN_SIDE = 24
@@ -60,8 +60,7 @@ const viewport = reactive({
 })
 
 const isLandscape = computed(() => viewport.width > viewport.height)
-const portraitFormHeight = computed(() => captchaEnabled.value ? 340 : 270)
-const landscapeCardHeight = computed(() => captchaEnabled.value ? 480 : 420)
+const formCardHeight = computed(() => captchaEnabled.value ? 480 : 420)
 
 function readViewport() {
   const info = typeof uni.getWindowInfo === 'function'
@@ -139,7 +138,7 @@ const formStyle = computed(() => {
     )
     const rightGap = Math.max(safeRight + 36, viewW * 0.07)
     const left = Math.max(safeLeft + 24, viewW - rightGap - width)
-    const top = Math.max(safeTop + 24, (viewH - landscapeCardHeight.value) / 2)
+    const top = Math.max(safeTop + 24, (viewH - formCardHeight.value) / 2)
     return {
       top: `${top}px`,
       left: `${left}px`,
@@ -148,11 +147,11 @@ const formStyle = computed(() => {
   }
 
   const cover = getCoverRect(viewW, viewH, PORTRAIT_SIZE.width, PORTRAIT_SIZE.height)
-  const width = Math.min(PORTRAIT_FORM_MAX_WIDTH, Math.max(viewW - FORM_MIN_SIDE * 2, 240))
+  const width = Math.min(PORTRAIT_CARD_MAX_WIDTH, Math.max(viewW - FORM_MIN_SIDE * 2, 240))
   const left = (viewW - width) / 2
   const rawTop = cover.offsetY + cover.drawH * FORM_TOP_RATIO
-  const minTop = safeTop + 12
-  const maxTop = Math.max(viewH - portraitFormHeight.value - safeBottom - 12, minTop)
+  const minTop = safeTop + 24
+  const maxTop = Math.max(viewH - formCardHeight.value - safeBottom - 24, minTop)
   const top = Math.min(Math.max(rawTop, minTop), maxTop)
 
   return {
@@ -320,7 +319,6 @@ onUnmounted(() => {
 
     <view
       class="login-form"
-      :class="{ 'is-card': isLandscape }"
       :style="formStyle"
     >
       <view class="login-heading">
@@ -328,7 +326,7 @@ onUnmounted(() => {
           欢迎登录
         </text>
         <text class="login-heading__sub">
-          开启您的宜侬之旅
+          开启您的宜侬&瀛彩之旅
         </text>
       </view>
 
@@ -438,16 +436,8 @@ onUnmounted(() => {
   z-index: 2;
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  box-sizing: border-box;
-  padding: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.login-form.is-card {
   gap: 16px;
+  box-sizing: border-box;
   padding: 36px 32px 32px;
   border-radius: 28px;
   background: rgba(255, 255, 255, 0.86);
@@ -457,18 +447,7 @@ onUnmounted(() => {
 .login-heading {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  opacity: 0;
-  max-height: 0;
-  margin-bottom: 0;
-  transform: translateY(-8px);
-}
-
-.login-form.is-card .login-heading {
-  opacity: 1;
-  max-height: 120px;
   margin-bottom: 8px;
-  transform: translateY(0);
 }
 
 .login-heading__title {
@@ -501,11 +480,6 @@ onUnmounted(() => {
   height: 48px;
   flex-shrink: 0;
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.94);
-  box-shadow: 0 8px 20px rgba(90, 110, 150, 0.08);
-}
-
-.login-form.is-card .login-captcha__img {
   background: #ffffff;
   box-shadow: 0 6px 16px rgba(90, 110, 150, 0.08);
 }
@@ -540,20 +514,7 @@ onUnmounted(() => {
   transition:
     left 0.42s ease,
     top 0.42s ease,
-    width 0.42s ease,
-    padding 0.42s ease,
-    border-radius 0.42s ease,
-    background-color 0.42s ease,
-    box-shadow 0.42s ease,
-    gap 0.42s ease;
-}
-
-.login-page.is-ready .login-heading {
-  transition:
-    opacity 0.36s ease,
-    max-height 0.36s ease,
-    margin-bottom 0.36s ease,
-    transform 0.36s ease;
+    width 0.42s ease;
 }
 
 :deep(.login-field) {
@@ -561,11 +522,6 @@ onUnmounted(() => {
   padding: 0 18px !important;
   border: none !important;
   border-radius: 999px !important;
-  background: rgba(255, 255, 255, 0.94) !important;
-  box-shadow: 0 8px 20px rgba(90, 110, 150, 0.08);
-}
-
-.login-form.is-card :deep(.login-field) {
   background: #ffffff !important;
   box-shadow: 0 6px 16px rgba(90, 110, 150, 0.08);
 }
@@ -582,17 +538,11 @@ onUnmounted(() => {
 
 :deep(.login-submit) {
   height: 48px !important;
-  margin-top: 8px;
+  margin-top: 10px;
   border: none !important;
   font-size: 16px !important;
   font-weight: 600 !important;
   color: #ffffff !important;
-  background: linear-gradient(90deg, #ff7aa8 0%, #ff5b7a 52%, #ff4e6a 100%) !important;
-  box-shadow: 0 10px 20px rgba(255, 90, 120, 0.28);
-}
-
-.login-form.is-card :deep(.login-submit) {
-  margin-top: 10px;
   background: linear-gradient(90deg, #ff6b85 0%, #f0485f 100%) !important;
   box-shadow: 0 10px 20px rgba(240, 72, 95, 0.28);
 }
