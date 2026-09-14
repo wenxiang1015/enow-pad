@@ -10,7 +10,7 @@
 import { defineManifestConfig } from '@uni-helper/vite-plugin-uni-manifest'
 
 export default defineManifestConfig({
-  'name': '宜侬-APP',
+  'name': '宜侬',
   'appid': '__UNI__C8090BD',
   'description': '',
   'versionName': '1.0.0',
@@ -66,6 +66,24 @@ export default defineManifestConfig({
           '<uses-permission android:name="android.permission.BLUETOOTH_SCAN"/>',
           '<uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>',
         ],
+      },
+      /* 启动图（.9.png 适配横屏平板拉伸） */
+      splashscreen: {
+        androidStyle: 'default',
+        android: {
+          hdpi: 'unpackage/res/beginBC/YN_480x762.9.png',
+          xhdpi: 'unpackage/res/beginBC/YN_720x1242.9.png',
+          xxhdpi: 'unpackage/res/beginBC/YN_1080x1882.9.png',
+        },
+      },
+      /* 应用图标 */
+      icons: {
+        android: {
+          hdpi: 'unpackage/res/icons/72x72.png',
+          xhdpi: 'unpackage/res/icons/96x96.png',
+          xxhdpi: 'unpackage/res/icons/144x144.png',
+          xxxhdpi: 'unpackage/res/icons/192x192.png',
+        },
       },
       /* ios打包配置 */
       ios: {},

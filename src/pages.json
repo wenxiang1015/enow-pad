@@ -24,14 +24,42 @@
         "navigationStyle": "custom"
       }
     },
+    // #ifdef APP || MP-WEIXIN
     {
       "path": "pages/login",
       "type": "page",
       "name": "login",
       "style": {
-        "navigationBarTitleText": "登录"
+        "navigationStyle": "custom",
+        "navigationBarTextStyle": "black",
+        "backgroundColor": "#eef3fb",
+        "backgroundColorTop": "#e8eef8",
+        "backgroundColorBottom": "#f6d5dc",
+        "app-plus": {
+          "bounce": "none",
+          "scrollIndicator": "none"
+        }
       }
     },
+    // #endif
+    // #ifdef H5
+    {
+      "path": "pages/login",
+      "type": "page",
+      "name": "login",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTextStyle": "black",
+        "backgroundColor": "#eef3fb",
+        "backgroundColorTop": "#e8eef8",
+        "backgroundColorBottom": "#f6d5dc",
+        "app-plus": {
+          "bounce": "none",
+          "scrollIndicator": "none"
+        }
+      }
+    },
+    // #endif
     {
       "path": "pages/about/index",
       "type": "page",

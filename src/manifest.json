@@ -1,5 +1,5 @@
 {
-  "name": "宜侬-APP",
+  "name": "宜侬",
   "appid": "__UNI__C8090BD",
   "description": "",
   "versionName": "1.0.0",
@@ -47,7 +47,23 @@
         ]
       },
       "ios": {},
-      "sdkConfigs": {}
+      "sdkConfigs": {},
+      "splashscreen": {
+        "androidStyle": "default",
+        "android": {
+          "hdpi": "unpackage/res/beginBC/YN_480x762.9.png",
+          "xhdpi": "unpackage/res/beginBC/YN_720x1242.9.png",
+          "xxhdpi": "unpackage/res/beginBC/YN_1080x1882.9.png"
+        }
+      },
+      "icons": {
+        "android": {
+          "hdpi": "unpackage/res/icons/72x72.png",
+          "xhdpi": "unpackage/res/icons/96x96.png",
+          "xxhdpi": "unpackage/res/icons/144x144.png",
+          "xxxhdpi": "unpackage/res/icons/192x192.png"
+        }
+      }
     },
     "screenOrientation": [
       "portrait-primary",

@@ -1,13 +1,9 @@
+import type { User } from '@/types/system/user'
 import { defineStore } from 'pinia'
 import { getInfoApi, loginApi, logoutApi } from '@/api/auth'
 
 /** User payload from /getInfo */
-export interface AuthUser {
-  userId?: number
-  userName?: string
-  nickName?: string
-  [key: string]: unknown
-}
+export type AuthUser = User
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
@@ -25,6 +21,9 @@ export const useAuthStore = defineStore('auth', {
       this.user = payload.user
       this.perms = payload.perms
       this.roles = payload.roles
+    },
+    setUser(user: AuthUser) {
+      this.user = user
     },
     async login(form: { userName: string, password: string, code?: string, uuid?: string }) {
       const token = await loginApi({

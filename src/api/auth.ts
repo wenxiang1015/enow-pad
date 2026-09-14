@@ -1,4 +1,5 @@
 import type { AuthUser } from '@/store/authStore'
+import type { CaptchaImage } from '@/types/system/auth'
 import { resolveAuthBaseUrl } from '@/utils/authBaseUrl'
 
 export interface LoginForm {
@@ -21,6 +22,12 @@ export interface GetInfoResponse {
   user?: AuthUser
   roles?: string[]
   permissions?: string[]
+}
+
+interface CaptchaImageResponse extends Partial<CaptchaImage> {
+  code?: number
+  msg?: string
+  data?: CaptchaImage
 }
 
 interface AuthRequestOptions {
@@ -73,6 +80,19 @@ async function authRequest<T>(options: AuthRequestOptions): Promise<T> {
       },
     })
   })
+}
+
+export async function getCaptchaImage(): Promise<CaptchaImage> {
+  const res = await authRequest<CaptchaImageResponse>({
+    url: '/captchaImage',
+    method: 'GET',
+  })
+  const payload = res.data ?? res
+  return {
+    captchaOnOff: payload.captchaOnOff ?? true,
+    uuid: payload.uuid,
+    img: payload.img,
+  }
 }
 
 export async function loginApi(form: LoginForm): Promise<string> {
