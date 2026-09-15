@@ -47,14 +47,14 @@ const getList = async () => {
   }
 }
 
-const init = async (lotNo: string) => {
-  currentLotNo.value = lotNo || ''
-  await handleQuery()
-}
-
 const handleQuery = async () => {
   queryParams.pageNum = 1
   await getList()
+}
+
+const init = async (lotNo: string) => {
+  currentLotNo.value = lotNo || ''
+  await handleQuery()
 }
 
 const resetQuery = async () => {
@@ -158,7 +158,14 @@ onUnload(() => {
   </wd-form>
 
   <wd-table :data="dataArray">
-    <wd-table-column prop="lotCode" label="物料批" fixed align="center" :width="160" />
+    <wd-table-column prop="lotCode" label="物料批" fixed align="left" :width="200">
+      <template #value="{ row }">
+        <text class="lot-code-cell">
+          {{ row.lotCode || '-' }}
+        </text>
+      </template>
+    </wd-table-column>
+    <wd-table-column prop="e10Code" label="e10物料批号" align="center" :width="180" />
     <wd-table-column prop="wgNums" label="外观抽样" align="center" :width="120" />
     <wd-table-column prop="gnNums" label="功能抽样" align="center" :width="120" />
     <wd-table-column prop="opNo" label="作业站" align="center" :width="120" />
@@ -208,5 +215,20 @@ onUnload(() => {
   display: flex;
   align-items: center;
   gap: 20rpx;
+}
+
+.lot-code-cell {
+  display: block;
+  width: 100%;
+  white-space: pre-wrap !important;
+  word-break: break-all;
+  text-align: left;
+  line-height: 1.4;
+}
+
+:deep(.wd-table__cell) {
+  .lot-code-cell {
+    white-space: pre-wrap !important;
+  }
 }
 </style>

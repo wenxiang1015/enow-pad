@@ -2,12 +2,12 @@
 import type { Options } from '@/types/common/options'
 import type { TableData } from '@/types/common/tableData'
 import type { QcMaterialTesting } from '@/types/qc/materialTesting'
-import { onLoad, onPullDownRefresh, onUnload } from '@dcloudio/uni-app'
+import { onLoad, onPullDownRefresh, onShow, onUnload } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
 import { useMaterialTestingPrint } from '@/composables/qc/useMaterialTestingPrint'
 import { useGlobalToast } from '@/composables/useGlobalToast'
 import { ensureBluetoothScanReady } from '@/utils/bluetoothScan'
-import http from '@/utils/request'
+import http, { forceHideLoading } from '@/utils/request'
 import { formatDateParam, getDictLabel, getDictOptions, getOptionsLabel, navTo } from '@/utils/tools'
 
 definePage({
@@ -35,17 +35,21 @@ const showResourceTypePicker = ref(false)
 const showSearchDatePicker = ref(false)
 const btnLoading = ref(false)
 const total = ref(0)
+const isTodoMode = ref(false)
 const dataArray = reactive<QcMaterialTesting[]>([])
 const queryParams = reactive({
   pageNum: 1,
   pageSize: 10,
   type: '',
+  stage: '',
   code: '',
   orderCode: '',
   labCode: '',
   resourceType: '',
   status: '',
   searchDate: '' as string | number,
+  orderByColumn: '' as string,
+  isAsc: '' as string,
 })
 
 const mapDictOptions = (dictType: string): Options[] => {
@@ -171,17 +175,31 @@ const getList = async () => {
     const params: Record<string, unknown> = {
       pageNum: queryParams.pageNum,
       pageSize: queryParams.pageSize,
-      type: queryParams.type,
-      code: queryParams.code,
-      orderCode: queryParams.orderCode,
-      labCode: queryParams.labCode,
-      resourceType: queryParams.resourceType,
-      status: queryParams.status,
     }
+    if (queryParams.type)
+      params.type = queryParams.type
+    if (queryParams.stage)
+      params.stage = queryParams.stage
+    if (queryParams.code)
+      params.code = queryParams.code
+    if (queryParams.orderCode)
+      params.orderCode = queryParams.orderCode
+    if (queryParams.labCode)
+      params.labCode = queryParams.labCode
+    if (queryParams.resourceType)
+      params.resourceType = queryParams.resourceType
+    if (queryParams.status)
+      params.status = queryParams.status
     if (searchDateText.value)
       params['params[searchDate]'] = searchDateText.value
+    if (queryParams.orderByColumn && queryParams.isAsc) {
+      params.orderByColumn = queryParams.orderByColumn
+      params.isAsc = queryParams.isAsc
+    }
 
-    const listRes = await http.get('/qc/materialTesting/list', params) as TableData<QcMaterialTesting>
+    const listRes = await http.get('/qc/materialTesting/list', params, {
+      skipLoading: true,
+    }) as TableData<QcMaterialTesting>
     dataArray.length = 0
     dataArray.push(...(listRes?.rows || []))
     total.value = listRes?.total || 0
@@ -203,7 +221,35 @@ const resetQuery = async () => {
   queryParams.resourceType = ''
   queryParams.status = ''
   queryParams.searchDate = ''
+  if (isTodoMode.value) {
+    queryParams.stage = '0'
+    queryParams.type = ''
+    queryParams.orderByColumn = ''
+    queryParams.isAsc = ''
+  }
+  else {
+    queryParams.orderByColumn = ''
+    queryParams.isAsc = ''
+  }
   await handleQuery()
+}
+
+const handleSortMethod = async (column: { prop?: string, sortDirection?: 0 | 1 | -1 }) => {
+  const direction = column?.sortDirection ?? 0
+  if (column?.prop && direction === 1) {
+    queryParams.orderByColumn = column.prop
+    queryParams.isAsc = 'ascending'
+  }
+  else if (column?.prop && direction === -1) {
+    queryParams.orderByColumn = column.prop
+    queryParams.isAsc = 'descending'
+  }
+  else {
+    queryParams.orderByColumn = ''
+    queryParams.isAsc = ''
+  }
+  queryParams.pageNum = 1
+  await getList()
 }
 
 const pageChange = async (e: { value: number }) => {
@@ -212,17 +258,36 @@ const pageChange = async (e: { value: number }) => {
 }
 
 onLoad(async (options) => {
-  queryParams.type = options?.type || ''
-  uni.setNavigationBarTitle({
-    title: TYPE_TITLE_MAP[queryParams.type] || '测试列表',
-  })
+  isTodoMode.value = options?.mode === 'todo'
+  if (isTodoMode.value) {
+    queryParams.type = ''
+    queryParams.stage = '0'
+    queryParams.orderByColumn = ''
+    queryParams.isAsc = ''
+    uni.setNavigationBarTitle({ title: '测试待办' })
+  }
+  else {
+    queryParams.type = options?.type || ''
+    uni.setNavigationBarTitle({
+      title: TYPE_TITLE_MAP[queryParams.type] || '测试列表',
+    })
+  }
   uni.$on('refreshQcMaterialTesting', getList)
-  await ensureBluetoothScanReady()
+  // 权限申请放到点「蓝牙」时再做，避免进页弹窗/遮罩与列表 loading 打架
   await getList()
+})
+
+onShow(() => {
+  // 从蓝牙页返回时，搜索/连接中断可能导致全局 loading 遮罩残留，点击会完全无响应
+  forceHideLoading()
+  showStatusPicker.value = false
+  showResourceTypePicker.value = false
+  showSearchDatePicker.value = false
 })
 
 onUnload(() => {
   uni.$off('refreshQcMaterialTesting')
+  forceHideLoading()
 })
 
 onPullDownRefresh(async () => {
@@ -306,7 +371,7 @@ onPullDownRefresh(async () => {
       </view>
     </wd-form>
 
-    <AppTable :data="dataArray">
+    <AppTable :data="dataArray" @sort-method="handleSortMethod">
       <wd-table-column prop="type" label="测试类型" align="center" :width="140">
         <template #value="{ row }">
           {{ getDictLabel('qc_material_test_type', row.type) }}
@@ -345,7 +410,7 @@ onPullDownRefresh(async () => {
       </wd-table-column>
       <wd-table-column prop="startDate" label="开始日期" align="center" :width="120" />
       <wd-table-column prop="endDate" label="结束日期" align="center" :width="120" />
-      <wd-table-column prop="nextDate" label="下次测试日期" align="center" :width="130" />
+      <wd-table-column prop="nextDate" label="下次测试日期" align="center" :width="150" sortable />
       <wd-table-column prop="createTime" label="报告日期" align="center" :width="120">
         <template #value="{ row }">
           {{ formatReportDate(row.createTime) }}

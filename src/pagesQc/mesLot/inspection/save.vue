@@ -234,7 +234,7 @@ const rebuildQbArray = () => {
 }
 
 const resolveProductCode = () => {
-  const mb005 = currentMaterialLot.mb005 || currentMesLot.mb005
+  const mb005 = currentMesLot.mb005
   // 与后台 mesLotDayLine/detail 一致：mb005 可能是数字 102。
   // 若用 === '102'，会误走 productNo，导致 Pad/后台拉到不同 finishedOp，
   // 出现「Pad 有包装防护、后台没有」等项不一致。

@@ -13,6 +13,7 @@ declare module 'vue' {
     GlobalLoading: typeof import('./components/GlobalLoading.vue')['default']
     GlobalToast: typeof import('./components/GlobalToast.vue')['default']
     ImageUpload: typeof import('./components/ImageUpload.vue')['default']
+    LotRuleTip: typeof import('./components/LotRuleTip.vue')['default']
     PrivacyPopup: typeof import('./components/PrivacyPopup.vue')['default']
     WdActionSheet: typeof import('@wot-ui/ui/components/wd-action-sheet/wd-action-sheet.vue')['default']
     WdBadge: typeof import('@wot-ui/ui/components/wd-badge/wd-badge.vue')['default']

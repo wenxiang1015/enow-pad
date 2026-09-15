@@ -4,8 +4,10 @@ export interface LotRuleItem {
   _key?: string
   label?: string | null
   remark?: string | null
-  type?: 'dict' | 'date' | 'space' | string
+  example?: string | null
+  type?: 'dict' | 'date' | 'space' | 'newline' | 'spec' | string
   dateFormat?: string
   spaceCount?: number
+  newlineCount?: number
   array?: Dict[]
 }

@@ -708,7 +708,7 @@ onUnload(() => {
         <view class="inline-select" @click="showBatchPicker = true">
           <text>{{ batchText || '请选择批号' }}</text>
         </view>
-        <wd-icon name="add-circle" :color="currentThemeColor.primary" size="22px" @click="navigateToLotSave" />
+        <wd-icon name="plus" :color="currentThemeColor.primary" size="22px" @click="navigateToLotSave" />
       </view>
     </wd-form-item>
     <wd-form-item

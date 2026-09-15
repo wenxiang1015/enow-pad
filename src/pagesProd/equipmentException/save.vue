@@ -1,19 +1,19 @@
 <script setup lang="ts">
 import type { ApiResult } from '@/types/common/apiResult'
 import type { Options } from '@/types/common/options'
-import type { EquipmentExceptionRecord } from '@/types/production/equipmentExceptionRecord'
-import type { ProductionEquipment } from '@/types/production/productionEquipment'
-import type { ProductionProcessVerification } from '@/types/production/processVerification'
-import type { SopMakeEquipment } from '@/types/sop/sopMakeEquipment'
 import type { SysHrUser } from '@/types/hr/sysHrUser'
+import type { EquipmentExceptionRecord } from '@/types/production/equipmentExceptionRecord'
+import type { ProductionProcessVerification } from '@/types/production/processVerification'
+import type { ProductionEquipment } from '@/types/production/productionEquipment'
+import type { SopMakeEquipment } from '@/types/sop/sopMakeEquipment'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
 import dayjs from 'dayjs'
 import { useGlobalLoading } from '@/composables/useGlobalLoading'
 import { useGlobalToast } from '@/composables/useGlobalToast'
 import { useAuthStore } from '@/store/authStore'
+import { readStorageContext, resolvePageQueryId, resolvePageQueryParam } from '@/utils/pageContext'
 import http from '@/utils/request'
 import { getOptionsLabel, toDatePickerValue } from '@/utils/tools'
-import { readStorageContext, resolvePageQueryId, resolvePageQueryParam } from '@/utils/pageContext'
 
 definePage({
   name: 'equipmentExceptionSave',
@@ -45,6 +45,25 @@ const evaluationOptions: Options[] = [
   { value: '较差', label: '较差' },
 ]
 const processContext = reactive<ProductionProcessVerification>({})
+
+const form = reactive<EquipmentExceptionRecord>({
+  id: undefined,
+  equipmentNo: '',
+  lineNo: '',
+  lotNo: '',
+  itemCode: '',
+  itemName: '',
+  batchNumber: '',
+  lotId: undefined,
+  verificationId: undefined,
+  abnormalTime: '',
+  abnormalReason: '',
+  submitter: '',
+  normalTime: '',
+  maintainer: undefined,
+  evaluation: '',
+  remark: '',
+})
 
 const contextDisplay = computed(() => ({
   lineNo: form.lineNo || processContext.equipmentNo || '-',
@@ -93,25 +112,6 @@ const formatDateTimeDisplay = (value?: string | number) => {
   return date.isValid() ? date.format('YYYY-MM-DD HH:mm:ss') : String(value)
 }
 
-const form = reactive<EquipmentExceptionRecord>({
-  id: undefined,
-  equipmentNo: '',
-  lineNo: '',
-  lotNo: '',
-  itemCode: '',
-  itemName: '',
-  batchNumber: '',
-  lotId: undefined,
-  verificationId: undefined,
-  abnormalTime: '',
-  abnormalReason: '',
-  submitter: '',
-  normalTime: '',
-  maintainer: undefined,
-  evaluation: '',
-  remark: '',
-})
-
 const abnormalTimePickerValue = computed({
   get: (): string | number => form.abnormalTime ?? '',
   set: (value: string | number | (string | number)[]) => {
@@ -129,12 +129,14 @@ const normalTimePickerValue = computed({
 const abnormalTimeText = computed(() => formatDateTimeDisplay(form.abnormalTime))
 const normalTimeText = computed(() => formatDateTimeDisplay(form.normalTime))
 
-const unwrapList = <T>(res: T[] | ApiResult<T[]>) => (Array.isArray(res) ? res : res.data ?? [])
+function unwrapList<T>(res: T[] | ApiResult<T[]>): T[] {
+  return Array.isArray(res) ? res : res.data ?? []
+}
 
 const resolveItemCode = () => String(form.itemCode || processContext.itemCode || '').trim()
 
-/** 品号以 5 或 95 开头时使用生产设备，否则使用配制设备 */
-const isProductionItemCode = (itemCode: string) => itemCode.startsWith('5') || itemCode.startsWith('95')
+/** 品号以 5 或 95 开头时使用配制设备，否则使用生产设备 */
+const isProductionItemCode = (itemCode: string) => !(itemCode.startsWith('5') || itemCode.startsWith('95'))
 
 const formatDateTimeParam = (value: string | number | undefined | null) => {
   if (value === undefined || value === null || value === '')
@@ -182,10 +184,10 @@ const loadEquipmentOptions = async () => {
         { skipLoading: true },
       )
       equipmentOptions.value = unwrapList(res)
-        .filter(item => item.code)
+        .filter(item => item.code || item.assetCode)
         .map(item => ({
-          value: item.assetCode!,
-          label: `${item.name || ''}(${item.code})`,
+          value: String(item.assetCode || item.code),
+          label: `${item.name || ''}(${item.code || item.assetCode || ''})`,
         }))
       return
     }
@@ -198,7 +200,7 @@ const loadEquipmentOptions = async () => {
     equipmentOptions.value = unwrapList(res)
       .filter(item => item.equipmentNo)
       .map(item => ({
-        value: item.equipmentNo!,
+        value: String(item.equipmentNo),
         label: `${item.equipmentName || ''}(${item.equipmentNo})`,
       }))
   }

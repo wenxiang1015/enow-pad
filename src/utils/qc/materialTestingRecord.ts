@@ -125,3 +125,51 @@ export const fillTmColumnOk = (
   for (const row of dataArray)
     row[key] = PASS_VALUE
 }
+
+/** 与 ruoyi-ui materialTesting/save.vue dateOptions 保持一致 */
+const MATERIAL_TEST_DATE_OPTIONS: { value: number, type: string[] }[] = [
+  { value: 0, type: ['xrx'] },
+  { value: 1, type: ['xrx', 'tm', 'sz'] },
+  { value: 2, type: ['xrx'] },
+  { value: 3, type: ['tm'] },
+  { value: 7, type: ['xrx', 'tm', 'sz'] },
+  { value: 14, type: ['xrx', 'sz'] },
+  { value: 21, type: ['xrx', 'sz'] },
+  { value: 28, type: ['xrx', 'sz'] },
+  { value: 56, type: ['xrx'] },
+  { value: 84, type: ['xrx'] },
+]
+
+/**
+ * 按开始日期与测试类型计算下次提醒日期。
+ * 无后续测试节点时返回 null（表示可标记已完成）。
+ */
+export const calcMaterialTestingNextDate = (
+  type?: string | null,
+  startDate?: string | null,
+): string | null => {
+  if (!type || !['xrx', 'tm', 'sz'].includes(type))
+    return null
+  if (!startDate)
+    return null
+
+  const today = dayjs().startOf('day')
+  const options = MATERIAL_TEST_DATE_OPTIONS
+    .filter(item => item.type.includes(type))
+    .sort((a, b) => a.value - b.value)
+  if (!options.length)
+    return null
+
+  const testDates = options.map(item =>
+    dayjs(startDate).add(item.value, 'day').startOf('day'),
+  )
+  const latestTestDate = testDates[testDates.length - 1]
+  if (latestTestDate.isBefore(today))
+    return null
+
+  const nextTestDate = testDates.find(d => d.isAfter(today))
+  if (!nextTestDate)
+    return null
+
+  return nextTestDate.format('YYYY-MM-DD')
+}

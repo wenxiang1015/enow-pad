@@ -15,8 +15,12 @@ import {
   buildLotRuleDescription,
   buildLotRulePreviewText,
   parseLotRuleItems,
-  validateLotCode,
 } from '@/utils/production/lotRuleValidate'
+import {
+  buildE10CodeFromLotNo,
+  MB005_OPTIONS,
+  validateLotNoFormat,
+} from '@/utils/qc/e10LotFormat'
 import http from '@/utils/request'
 
 definePage({
@@ -36,9 +40,12 @@ const gzlTypeOptions = [
 ]
 const showGzlTypePicker = ref(false)
 const showItemCodePicker = ref(false)
+const showMb005Picker = ref(false)
+const mb005Options = MB005_OPTIONS
 const productNo = ref('')
 const itemCodeOptions = ref<{ label: string, value: string }[]>([])
-const needItemCode = computed(() => form.mb005 === '102')
+const currentMesLot = reactive<MesLot>({})
+const needItemCode = computed(() => currentMesLot.mb005 === '102')
 type UnsavedFieldKey = 'wgNums' | 'gnNums' | 'qbCount' | 'requirements'
 const unsavedFields = reactive<Record<UnsavedFieldKey, boolean>>({
   wgNums: false,
@@ -76,6 +83,7 @@ const form = reactive<E10LotForm>({
   remark: '',
   customerId: undefined,
   mb005: '',
+  e10Code: '',
 })
 const formRef = ref()
 const itemArray = reactive<any[]>([])
@@ -99,7 +107,13 @@ const lotRuleExample = computed(() => {
 
 const schema = computed(() => zodAdapter(
   z.object({
-    lotCode: z.string().min(1, '请填写物料批'),
+    mb005: z.string().min(1, '请选择品号属性'),
+    lotCode: z.string()
+      .min(1, '请填写物料批')
+      .refine(
+        val => val === val.trim() && !/ {2,}/.test(val) && !/(?:\r?\n){2,}/.test(val),
+        '物料批前后不能有空格或换行，中间不能有连续空格或连续换行',
+      ),
     ...(needItemCode.value ? { itemCode: z.string().min(1, '请选择品号') } : {}),
     wgNums: z.any().refine(value => value !== '' && value !== null && value !== undefined, '请填写外观抽样'),
     gnNums: z.any().refine(value => value !== '' && value !== null && value !== undefined, '请填写功能抽样'),
@@ -126,7 +140,7 @@ const loadLotRule = async (customerId?: number, mb005?: string) => {
   try {
     const res: ApiResult<LotRule | null> = await http.get('/production/lotRule/getByParams', {
       customerId,
-      type: mb005,
+      mb005,
     }, { skipLoading: true })
 
     if (res.code !== 200 || !res.data)
@@ -142,32 +156,12 @@ const loadLotRule = async (customerId?: number, mb005?: string) => {
 }
 
 const resolveLotRuleParams = (mesLotDayLine?: MesLotDayLine) => {
-  if (mesLotDayLine?.customerId)
+  if (mesLotDayLine?.customerId && !form.customerId)
     form.customerId = mesLotDayLine.customerId
-  if (mesLotDayLine?.mb005)
-    form.mb005 = mesLotDayLine.mb005
 
   return {
     customerId: form.customerId ?? mesLotDayLine?.customerId,
-    mb005: form.mb005 || mesLotDayLine?.mb005,
-  }
-}
-
-const resolveProductNo = async (mesLotDayLine?: MesLotDayLine) => {
-  if (mesLotDayLine?.productNo) {
-    productNo.value = mesLotDayLine.productNo
-    return
-  }
-  if (!form.lotNo)
-    return
-
-  try {
-    const mesLotRes: ApiResult<MesLot> = await http.get(`/production/mesLot/getByLotNo/${form.lotNo}`, undefined, { skipLoading: true })
-    if (mesLotRes.code === 200 && mesLotRes.data?.productNo)
-      productNo.value = mesLotRes.data.productNo
-  }
-  catch {
-    // ignore
+    mb005: form.mb005,
   }
 }
 
@@ -187,6 +181,46 @@ const loadBomItems = async () => {
   }
   catch {
     itemCodeOptions.value = []
+  }
+}
+
+const handleMb005Confirm = async () => {
+  if (!needItemCode.value)
+    form.itemCode = ''
+  if (!form.customerId && form.lotNo) {
+    try {
+      const mesLotRes: ApiResult<MesLot> = await http.get(`/production/mesLot/getByLotNo/${form.lotNo}`, undefined, { skipLoading: true })
+      if (mesLotRes.code === 200 && mesLotRes.data) {
+        Object.assign(currentMesLot, mesLotRes.data)
+        if (mesLotRes.data.customerId)
+          form.customerId = mesLotRes.data.customerId
+      }
+    }
+    catch {
+      // ignore
+    }
+  }
+  await loadLotRule(form.customerId, form.mb005)
+  await loadBomItems()
+}
+
+const resolveProductNo = async (mesLotDayLine?: MesLotDayLine) => {
+  if (mesLotDayLine?.productNo)
+    productNo.value = mesLotDayLine.productNo
+
+  if (!form.lotNo)
+    return
+
+  try {
+    const mesLotRes: ApiResult<MesLot> = await http.get(`/production/mesLot/getByLotNo/${form.lotNo}`, undefined, { skipLoading: true })
+    if (mesLotRes.code === 200 && mesLotRes.data) {
+      Object.assign(currentMesLot, mesLotRes.data)
+      if (!productNo.value && mesLotRes.data.productNo)
+        productNo.value = mesLotRes.data.productNo
+    }
+  }
+  catch {
+    // ignore
   }
 }
 
@@ -257,24 +291,22 @@ const initItem = async (lotNo: string) => {
   if (lotNo)
     form.lotNo = lotNo
 
-  if (!form.customerId || !form.mb005 || !productNo.value) {
-    try {
-      const mesLotRes: ApiResult<MesLot> = await http.get(`/production/mesLot/getByLotNo/${lotNo}`, undefined, { skipLoading: true })
-      if (mesLotRes.code === 200 && mesLotRes.data) {
-        form.customerId = mesLotRes.data.customerId
-        form.mb005 = mesLotRes.data.mb005
-        if (mesLotRes.data.productNo)
-          productNo.value = mesLotRes.data.productNo
-      }
-    }
-    catch {
-      // ignore
+  form.mb005 = ''
+  try {
+    const mesLotRes: ApiResult<MesLot> = await http.get(`/production/mesLot/getByLotNo/${lotNo}`, undefined, { skipLoading: true })
+    if (mesLotRes.code === 200 && mesLotRes.data) {
+      Object.assign(currentMesLot, mesLotRes.data)
+      form.customerId = mesLotRes.data.customerId
+      if (mesLotRes.data.productNo)
+        productNo.value = mesLotRes.data.productNo
     }
   }
+  catch {
+    // ignore
+  }
 
-  const { customerId, mb005 } = resolveLotRuleParams()
-  await loadLotRule(customerId, mb005)
-  await loadBomItems()
+  resetLotRule()
+  itemCodeOptions.value = []
 }
 
 const clearLotRuleInvalid = () => {
@@ -291,12 +323,12 @@ const navigateToLotRuleDetail = () => {
   }
   else {
     const customerId = form.customerId
-    const type = form.mb005
-    if (!customerId || !type) {
+    const mb005 = form.mb005
+    if (!customerId || !mb005) {
       toast.error('缺少客户或类型信息，无法查看批次规则')
       return
     }
-    query.push(`customerId=${customerId}`, `type=${type}`)
+    query.push(`customerId=${customerId}`, `mb005=${mb005}`)
   }
 
   uni.navigateTo({
@@ -319,12 +351,20 @@ const submit = async () => {
   // }
   // lotRuleInvalid.value = false
 
+  const lotNoError = validateLotNoFormat(form.lotNo)
+  if (lotNoError) {
+    toast.error(lotNoError)
+    return
+  }
+
   btnLoading.value = true
   try {
     const payload = {
       id: form.id,
       lotNo: form.lotNo,
+      e10Code: buildE10CodeFromLotNo(form.lotNo),
       lotCode: form.lotCode,
+      mb005: form.mb005,
       itemCode: needItemCode.value ? form.itemCode : undefined,
       wgNums: form.wgNums,
       gnNums: form.gnNums,
@@ -383,6 +423,13 @@ onUnload(() => {
     :columns="gzlTypeOptions"
   />
   <wd-select-picker
+    v-model="form.mb005"
+    v-model:visible="showMb005Picker"
+    type="radio"
+    :columns="mb005Options"
+    @confirm="handleMb005Confirm"
+  />
+  <wd-select-picker
     v-if="needItemCode"
     v-model="form.itemCode"
     v-model:visible="showItemCodePicker"
@@ -397,6 +444,13 @@ onUnload(() => {
     <wd-form-item title="生产批" prop="lotNo">
       {{ form.lotNo }}
     </wd-form-item>
+    <wd-form-item
+      title="品号属性"
+      :value="getOptionsLabel(mb005Options, form.mb005)"
+      is-link
+      prop="mb005"
+      @click="showMb005Picker = true"
+    />
     <wd-form-item
       v-if="showLotRule"
       title="批次规则"

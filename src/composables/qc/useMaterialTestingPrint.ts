@@ -4,8 +4,12 @@ import type {
   QcMaterialTestTmText,
   QcMaterialTestXrxText,
 } from '@/types/qc/materialTesting'
+import type { MaterialTestingLabelContent } from '@/utils/printer/materialTestingLabelNativePrint'
 import { useGlobalToast } from '@/composables/useGlobalToast'
-import { buildMaterialTestingLabelPage } from '@/utils/printer/materialTestingLabelNativePrint'
+import {
+  buildMaterialTestingLabelPage,
+
+} from '@/utils/printer/materialTestingLabelNativePrint'
 import {
   ensureNativePrinterConnected,
   printSampleLabelPagesNative,
@@ -60,6 +64,18 @@ function needsDetailForPrint(row: QcMaterialTesting): boolean {
   return false
 }
 
+function buildLabelContent(
+  row: QcMaterialTesting,
+  temperature?: string,
+): MaterialTestingLabelContent {
+  return {
+    productName: row.productName?.trim() || '-',
+    color: row.itemName?.trim() || '-',
+    spec: row.spec?.trim() || '-',
+    temperature: temperature?.trim() || '-',
+  }
+}
+
 export function useMaterialTestingPrint() {
   const toast = useGlobalToast()
 
@@ -104,24 +120,23 @@ export function useMaterialTestingPrint() {
       // 拉取失败时仍用列表行数据兜底
     }
 
-    const productName = printRow.productName?.trim() || '-'
-    let pages = [buildMaterialTestingLabelPage(printRow.id!, productName)]
+    let pages = [buildMaterialTestingLabelPage(printRow.id!, buildLabelContent(printRow))]
 
-    // 相容性：按测试项目数量打印多张，二维码相同，右侧文字为 project
+    // 相容性：按测试项目数量打印多张，二维码相同，温度位打 project
     if (printRow.type === 'xrx') {
       const projects = extractXrxProjects(printRow.text)
       if (projects.length) {
         pages = projects.map(project =>
-          buildMaterialTestingLabelPage(printRow.id!, project),
+          buildMaterialTestingLabelPage(printRow.id!, buildLabelContent(printRow, project)),
         )
       }
     }
-    // 涂抹：按行数量打印多张，二维码相同，右侧文字为温度
+    // 涂抹：按行数量打印多张，二维码相同，温度位打 temperature
     else if (printRow.type === 'tm') {
       const temperatures = extractTmTemperatures(printRow.text)
       if (temperatures.length) {
         pages = temperatures.map(temperature =>
-          buildMaterialTestingLabelPage(printRow.id!, temperature),
+          buildMaterialTestingLabelPage(printRow.id!, buildLabelContent(printRow, temperature)),
         )
       }
     }

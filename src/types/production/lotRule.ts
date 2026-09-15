@@ -8,5 +8,6 @@ export interface LotRule {
   version?: string
   type?: string
   pubDate?: string
+  imgs?: string
   remark?: string
 }

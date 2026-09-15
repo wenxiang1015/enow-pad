@@ -163,6 +163,7 @@ const getArrivalList = async () => {
     lotCode: form.lotCode,
   }
   const array = await http.get('/e10/allArrival', params) as E10ArrivalItem[]
+  console.log('array', array)
   dataArray.length = 0
   if (Array.isArray(array)) {
     dataArray.push(...array)

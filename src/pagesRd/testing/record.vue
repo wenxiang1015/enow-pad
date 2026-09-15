@@ -12,12 +12,13 @@ import type {
   QcMaterialTestXrxObsItem,
   QcMaterialTestXrxText,
 } from '@/types/qc/materialTesting'
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
 import { useGlobalToast } from '@/composables/useGlobalToast'
 import MaterialTestBaseInfo from '@/pagesQc/components/MaterialTestBaseInfo.vue'
 import QcPanel from '@/pagesQc/components/QcPanel.vue'
 import {
+  calcMaterialTestingNextDate,
   clearColumnMetaIfEmpty,
   columnHasValueTm,
   columnHasValueXrx,
@@ -26,7 +27,7 @@ import {
   getColumnRecordMeta,
   syncColumnMeta,
 } from '@/utils/qc/materialTestingRecord'
-import http from '@/utils/request'
+import http, { forceHideLoading } from '@/utils/request'
 
 definePage({
   name: 'qcMaterialTestingRecord',
@@ -60,6 +61,7 @@ const toast = useGlobalToast()
 const btnLoading = ref(false)
 const pageLoading = ref(false)
 const showColPicker = ref(false)
+const showStagePicker = ref(false)
 const form = reactive<QcMaterialTesting>({})
 const bcpArray = reactive<QcMaterialTestContentItem[]>([])
 const bcArray = reactive<QcMaterialTestBcItem[]>([])
@@ -67,6 +69,16 @@ const colArray = reactive<QcMaterialTestColItem[]>([])
 const dataArray = reactive<QcMaterialTestXrxGroup[]>([])
 const tmDataArray = reactive<QcMaterialTestTmRow[]>([])
 const selectedColIndex = ref<number | null>(null)
+
+const stageOptions: Options[] = [
+  { value: '0', label: '进行中' },
+  { value: '1', label: '已完成' },
+]
+
+const stageLabel = computed(() => {
+  const hit = stageOptions.find(i => i.value === String(form.stage ?? '0'))
+  return hit?.label || '进行中'
+})
 
 const isXrx = computed(() => form.type === 'xrx')
 const isTm = computed(() => form.type === 'tm')
@@ -366,6 +378,8 @@ const loadDetail = async (id: number) => {
     }
 
     Object.assign(form, res.data)
+    if (form.stage == null || form.stage === '')
+      form.stage = '0'
 
     bcpArray.length = 0
     bcpArray.push(...parseJsonArray<QcMaterialTestContentItem>(res.data.bcpArray))
@@ -440,11 +454,25 @@ const submit = async () => {
     const payload = isTm.value
       ? { colArray, dataArray: tmDataArray }
       : { colArray, dataArray }
-    const res = await http.put('/qc/materialTesting', {
+
+    const nextDate = calcMaterialTestingNextDate(form.type, form.startDate)
+    let stage = form.stage != null && form.stage !== '' ? String(form.stage) : '0'
+    // 无下次提醒日期时标记为已完成（与 ruoyi-ui / 后端逻辑一致）
+    if (['xrx', 'tm', 'sz'].includes(String(form.type || '')) && !nextDate)
+      stage = '1'
+
+    const updateBody: Record<string, unknown> = {
       id: form.id,
+      type: form.type,
       text: JSON.stringify(payload),
-    }) as ApiResult<unknown>
+      nextDate,
+      stage,
+    }
+
+    const res = await http.put('/qc/materialTesting', updateBody) as ApiResult<unknown>
     if (res.code === 200) {
+      form.nextDate = nextDate || undefined
+      form.stage = stage
       toast.success('保存成功')
       uni.$emit('refreshQcMaterialTesting')
       setTimeout(() => uni.navigateBack(), 500)
@@ -466,6 +494,12 @@ onLoad(async (options) => {
   }
   await loadDetail(id)
 })
+
+onShow(() => {
+  forceHideLoading()
+  showColPicker.value = false
+  showStagePicker.value = false
+})
 </script>
 
 <template>
@@ -480,6 +514,14 @@ onLoad(async (options) => {
           :bcp-array="bcpArray"
           :bc-array="bcArray"
         />
+        <view class="stage-editor">
+          <wd-cell
+            title="测试阶段"
+            :value="stageLabel"
+            is-link
+            @click="showStagePicker = true"
+          />
+        </view>
       </QcPanel>
 
       <QcPanel v-if="canEditResult" title="测试结果">
@@ -637,6 +679,13 @@ onLoad(async (options) => {
       title="选择时间列"
       :columns="colOptions"
     />
+    <wd-select-picker
+      v-model="form.stage"
+      v-model:visible="showStagePicker"
+      type="radio"
+      title="测试阶段"
+      :columns="stageOptions"
+    />
   </view>
 </template>
 
@@ -659,6 +708,13 @@ onLoad(async (options) => {
   overflow: hidden;
   border-radius: 8px;
   background: var(--wot-color-white, #fff);
+}
+
+.stage-editor {
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--wot-color-bg, #f7f8fa);
 }
 
 .toolbar-actions {

@@ -8,14 +8,18 @@ import type { E10Lot } from '@/types/qc/e10Lot'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
 import { zodAdapter } from '@wot-ui/ui'
 import { z } from 'zod'
+import LotRuleTip from '@/components/LotRuleTip.vue'
 import { useGlobalLoading } from '@/composables/useGlobalLoading'
 import { useGlobalToast } from '@/composables/useGlobalToast'
 import {
   buildLotRuleDescription,
-  buildLotRulePreviewText,
   parseLotRuleItems,
   validateLotCode,
 } from '@/utils/production/lotRuleValidate'
+import {
+  MB005_OPTIONS,
+  validateLotNoFormat,
+} from '@/utils/qc/e10LotFormat'
 import http from '@/utils/request'
 
 definePage({
@@ -29,6 +33,8 @@ const toast = useGlobalToast()
 const loading = useGlobalLoading()
 const btnLoading = ref(false)
 const formRef = ref()
+const showMb005Picker = ref(false)
+const mb005Options = MB005_OPTIONS
 const form = reactive<E10Lot>({
   id: undefined,
   lotNo: '',
@@ -41,6 +47,7 @@ const form = reactive<E10Lot>({
   remark: '',
   customerId: undefined,
   mb005: '',
+  e10Code: '',
 })
 
 const lotRule = reactive<{ data: LotRule | null }>({ data: null })
@@ -55,17 +62,13 @@ const lotRuleText = computed(() => {
     return buildLotRuleDescription(lotRuleItems)
   return lotRule.data?.name || ''
 })
-const lotRuleExample = computed(() => {
-  if (!lotRuleItems.length)
-    return ''
-  return buildLotRulePreviewText(lotRuleItems)
-})
 
 const isFilled = (value: unknown) => value !== '' && value !== null && value !== undefined
 
 const schema: FormSchema = zodAdapter(
   z.object({
-    lotCode: z.string().min(1, '请填写成品批'),
+    mb005: z.string().min(1, '请选择品类'),
+    lotCode: z.string().min(1, '请填写物料批'),
     gzlCount: z.any().refine(isFilled, '请填写罐装量采集次数'),
   }) as Parameters<typeof zodAdapter>[0],
 )
@@ -89,7 +92,6 @@ const loadLotRule = async (customerId?: number, mb005?: string) => {
 
     if (res.code !== 200 || !res.data)
       return
-    console.log(res.data)
     lotRule.data = res.data
     lotRuleItems.length = 0
     lotRuleItems.push(...parseLotRuleItems(res.data.itemArray))
@@ -111,13 +113,19 @@ const resolveMesLotContext = async (lotNo?: string) => {
       { skipLoading: true },
     )
     if (mesLotRes.code === 200 && mesLotRes.data) {
-      form.customerId = mesLotRes.data.customerId
-      form.mb005 = mesLotRes.data.mb005 || ''
+      if (!form.customerId)
+        form.customerId = mesLotRes.data.customerId
     }
   }
   catch {
     // ignore
   }
+}
+
+const handleMb005Confirm = async () => {
+  if (!form.customerId)
+    await resolveMesLotContext(form.lotNo)
+  await loadLotRule(form.customerId, form.mb005)
 }
 
 const init = async (id: number) => {
@@ -139,8 +147,9 @@ const init = async (id: number) => {
         remark: res.data.remark || '',
         customerId: res.data.customerId,
         mb005: res.data.mb005 || '',
+        e10Code: res.data.e10Code || '',
       })
-      if (!form.customerId || !form.mb005)
+      if (!form.customerId)
         await resolveMesLotContext(form.lotNo)
       await loadLotRule(form.customerId, form.mb005)
     }
@@ -152,8 +161,9 @@ const init = async (id: number) => {
 
 const initItem = async (lotNo: string) => {
   form.lotNo = lotNo || ''
+  form.mb005 = ''
   await resolveMesLotContext(form.lotNo)
-  await loadLotRule(form.customerId, form.mb005)
+  resetLotRule()
 }
 
 const clearLotRuleInvalid = () => {
@@ -170,12 +180,12 @@ const navigateToLotRuleDetail = () => {
   }
   else {
     const customerId = form.customerId
-    const type = form.mb005
-    if (!customerId || !type) {
+    const mb005 = form.mb005
+    if (!customerId || !mb005) {
       toast.error('缺少客户或类型信息，无法查看批次规则')
       return
     }
-    query.push(`customerId=${customerId}`, `type=${type}`)
+    query.push(`customerId=${customerId}`, `mb005=${mb005}`)
   }
 
   uni.navigateTo({
@@ -187,6 +197,12 @@ const submit = async () => {
   const formRes = await formRef.value?.validate()
   if (!formRes?.valid)
     return
+
+  const lotNoError = validateLotNoFormat(form.lotNo)
+  if (lotNoError) {
+    toast.error(lotNoError)
+    return
+  }
 
   if (lotRuleItems.length) {
     const lotRuleResult = validateLotCode(form.lotCode || '', lotRuleItems)
@@ -200,10 +216,9 @@ const submit = async () => {
 
   btnLoading.value = true
   try {
-    const payload = { ...form }
     const res: ApiResult<any> = form.id
-      ? await http.put('/qc/e10Lot', payload)
-      : await http.post('/qc/e10Lot', payload)
+      ? await http.put('/qc/e10Lot', form)
+      : await http.post('/qc/e10Lot', form)
 
     if (res.code === 200) {
       toast.success({
@@ -242,27 +257,45 @@ onUnload(() => {
 </script>
 
 <template>
+  <wd-select-picker
+    v-model="form.mb005"
+    v-model:visible="showMb005Picker"
+    type="radio"
+    :columns="mb005Options"
+    @confirm="handleMb005Confirm"
+  />
   <wd-form ref="formRef" :model="form" :schema="schema" :title-width="110">
     <wd-form-item title="生产批" prop="lotNo">
       {{ form.lotNo }}
     </wd-form-item>
+    <wd-form-item
+      title="品类"
+      :value="getOptionsLabel(mb005Options, form.mb005)"
+      is-link
+      prop="mb005"
+      @click="showMb005Picker = true"
+    />
     <wd-form-item
       v-if="showLotRule"
       title="批次规则"
       is-link
       @click="navigateToLotRuleDetail"
     >
-      <view class="lot-rule-tip" :class="{ 'is-invalid': lotRuleInvalid }">
-        <view class="lot-rule-tip__text">
-          {{ lotRuleText }}
-        </view>
-        <view v-if="lotRuleExample" class="lot-rule-tip__example">
-          示例：{{ lotRuleExample }}
-        </view>
-      </view>
+      <LotRuleTip
+        :description="lotRuleText"
+        :items="lotRuleItems"
+        :imgs="lotRule.data?.imgs"
+        :invalid="lotRuleInvalid"
+        @click="navigateToLotRuleDetail"
+      />
     </wd-form-item>
     <wd-form-item title="物料批" prop="lotCode">
-      <wd-input v-model="form.lotCode" @input="clearLotRuleInvalid" />
+      <wd-textarea
+        v-model="form.lotCode"
+        placeholder="请输入物料批"
+        auto-height
+        @input="clearLotRuleInvalid"
+      />
     </wd-form-item>
     <wd-form-item title="罐装量采集次数" prop="gzlCount">
       <wd-input v-model="form.gzlCount" type="digit" />
@@ -280,30 +313,6 @@ onUnload(() => {
 </template>
 
 <style lang="scss" scoped>
-.lot-rule-tip {
-  width: 100%;
-  padding: 12rpx 16rpx;
-  font-size: 24rpx;
-  line-height: 1.5;
-  color: var(--wot-color-content);
-  background-color: var(--wot-color-bg);
-  border: 1px solid var(--wot-border-light);
-  border-radius: 8rpx;
-  box-sizing: border-box;
-
-  &.is-invalid {
-    color: var(--wot-danger-main);
-    background-color: var(--wot-danger-surface);
-    border-color: var(--wot-danger-main);
-  }
-}
-
-.lot-rule-tip__example {
-  margin-top: 8rpx;
-  font-size: 22rpx;
-  opacity: 0.85;
-}
-
 .bottom-btn {
   position: fixed;
   left: 0;

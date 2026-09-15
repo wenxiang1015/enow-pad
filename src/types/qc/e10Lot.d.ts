@@ -14,4 +14,5 @@ export interface E10Lot {
   itemArray?: string
   customerId?: number
   mb005?: string
+  e10Code?: string
 }

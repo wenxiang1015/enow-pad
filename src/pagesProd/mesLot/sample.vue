@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { ApiResult } from '@/types/common/apiResult'
 import type { MesLot } from '@/types/production/mesLot'
-import { getCurrentInstance } from 'vue'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
+import { getCurrentInstance } from 'vue'
 import { useGlobalToast } from '@/composables/useGlobalToast'
 import http from '@/utils/request'
 
@@ -208,7 +208,9 @@ onUnload(() => {
 
       <view class="summary-grid">
         <view class="summary-item">
-          <text class="summary-label">取样数量</text>
+          <text class="summary-label">
+            取样数量
+          </text>
           <wd-input
             v-model="item.sampleNums"
             type="digit"
@@ -216,7 +218,9 @@ onUnload(() => {
           />
         </view>
         <view class="summary-item">
-          <text class="summary-label">不良数量</text>
+          <text class="summary-label">
+            不良数量
+          </text>
           <wd-input
             v-model="item.defectiveNums"
             type="digit"
@@ -227,6 +231,7 @@ onUnload(() => {
 
       <wd-table :data="item.array">
         <wd-table-column prop="md003" label="品号" align="center" :width="120" />
+        <wd-table-column prop="mb002" label="品名" align="center" :width="240" />
         <wd-table-column prop="lotCode" label="批号" align="center" :width="160" />
         <wd-table-column prop="sampleNums" label="取样数量" align="center" :width="140">
           <template #value="{ row }">

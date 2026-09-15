@@ -2,18 +2,23 @@ import type { Dict } from '@/types/common/dict'
 import type { LotRuleItem } from '@/types/production/lotRuleItem'
 import {
   formatLotRuleDate,
+  getLotRuleNewlineCount,
+  getLotRuleNewlineValue,
   getLotRuleSpaceCount,
   getLotRuleSpaceValue,
+  getLotRuleSpecPreview,
   isLotRuleDateItem,
   isLotRuleDictItem,
+  isLotRuleNewlineItem,
   isLotRuleSpaceItem,
+  isLotRuleSpecItem,
 } from '@/utils/production/lotRuleDateFormat'
 
 export interface LotRulePreviewSegment {
   key: string | number
   value: string
   displayValue?: string
-  type?: 'date' | 'space' | 'dict'
+  type?: 'date' | 'space' | 'newline' | 'spec' | 'dict'
   isSpace?: boolean
   label?: string | null
   dictText?: string
@@ -44,6 +49,10 @@ export function getLotRuleItemTypeLabel(type?: string | null) {
     return '日期格式'
   if (type === 'space')
     return '空格'
+  if (type === 'newline')
+    return '换行'
+  if (type === 'spec')
+    return '规格'
   return '字典映射'
 }
 
@@ -51,7 +60,7 @@ export function getLotRuleMb005Label(type?: string | null) {
   return LOT_RULE_MB005_OPTIONS.find(item => item.value === type)?.label || type || '-'
 }
 
-export function buildLotRulePreviewSegments(ruleItems: LotRuleItem[], previewDate = new Date()) {
+export function buildLotRulePreviewSegments(ruleItems: LotRuleItem[], previewDate = new Date(), spec?: string | null) {
   return ruleItems.map((item, index) => {
     if (isLotRuleDateItem(item)) {
       const value = formatLotRuleDate(previewDate, item.dateFormat) || '?'
@@ -60,7 +69,7 @@ export function buildLotRulePreviewSegments(ruleItems: LotRuleItem[], previewDat
       return {
         key: item._key || index,
         value,
-        type: 'date',
+        type: 'date' as const,
         label: item.label,
         dictText,
         showRemark: !!remarkText,
@@ -76,8 +85,38 @@ export function buildLotRulePreviewSegments(ruleItems: LotRuleItem[], previewDat
         key: item._key || index,
         value,
         displayValue: count > 1 ? `[空格×${count}]` : '[空格]',
-        type: 'space',
+        type: 'space' as const,
         isSpace: true,
+        label: item.label,
+        dictText,
+        showRemark: !!remarkText,
+      }
+    }
+
+    if (isLotRuleNewlineItem(item)) {
+      const count = getLotRuleNewlineCount(item)
+      const remarkText = item.remark
+      const dictText = remarkText || `换行 × ${count}`
+      return {
+        key: item._key || index,
+        value: getLotRuleNewlineValue(item),
+        displayValue: count > 1 ? `[换行×${count}]` : '[换行]',
+        type: 'newline' as const,
+        isSpace: true,
+        label: item.label,
+        dictText,
+        showRemark: !!remarkText,
+      }
+    }
+
+    if (isLotRuleSpecItem(item)) {
+      const remarkText = item.remark
+      const dictText = remarkText || '取生产批规格'
+      return {
+        key: item._key || index,
+        value: getLotRuleSpecPreview(spec),
+        displayValue: getLotRuleSpecPreview(spec),
+        type: 'spec' as const,
         label: item.label,
         dictText,
         showRemark: !!remarkText,
@@ -103,7 +142,7 @@ export function buildLotRulePreviewSegments(ruleItems: LotRuleItem[], previewDat
     return {
       key: item._key || index,
       value: firstValue || '?',
-      type: 'dict',
+      type: 'dict' as const,
       label: item.label,
       dictText,
       showRemark: !!remarkText,
@@ -111,7 +150,7 @@ export function buildLotRulePreviewSegments(ruleItems: LotRuleItem[], previewDat
   })
 }
 
-export function getLotRuleItemDetailText(item: LotRuleItem, previewDate = new Date()) {
+export function getLotRuleItemDetailText(item: LotRuleItem, previewDate = new Date(), spec?: string | null) {
   if (isLotRuleDateItem(item))
     return `格式 ${item.dateFormat || '-'}，预览 ${formatLotRuleDate(previewDate, item.dateFormat) || '-'}`
 
@@ -119,6 +158,14 @@ export function getLotRuleItemDetailText(item: LotRuleItem, previewDate = new Da
     const count = getLotRuleSpaceCount(item)
     return count > 1 ? `空格 × ${count}` : '空格 × 1'
   }
+
+  if (isLotRuleNewlineItem(item)) {
+    const count = getLotRuleNewlineCount(item)
+    return count > 1 ? `换行 × ${count}` : '换行 × 1'
+  }
+
+  if (isLotRuleSpecItem(item))
+    return `规格：${getLotRuleSpecPreview(spec)}`
 
   if (isLotRuleDictItem(item)) {
     const dictItems = (item.array || []).filter((dict) => {

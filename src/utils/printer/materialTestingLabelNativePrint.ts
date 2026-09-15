@@ -13,7 +13,20 @@ const TEXT_WIDTH = 14.3
 const TEXT_HEIGHT = CONTENT_HEIGHT
 /** 宽度固定，自动换行 */
 const LINE_MODE_WRAP = 2
-const TEXT_FONT_SIZE = 2.5
+/** 标签右侧最小字号（mm） */
+const TEXT_FONT_SIZE = 1.5
+
+export interface MaterialTestingLabelContent {
+  /** 品名 */
+  productName?: string
+  /** 色号/香型 */
+  color?: string
+  /** 规格 */
+  spec?: string
+  /** 温度（涂抹按行；相容性为测试项目/条件） */
+  temperature?: string
+}
+
 function buildPage(elements: SamplePrintLabelElement[]): SamplePrintLabelPage {
   return {
     InitDrawingBoardParam: {
@@ -25,11 +38,33 @@ function buildPage(elements: SamplePrintLabelElement[]): SamplePrintLabelPage {
   }
 }
 
+function normalizeLine(value?: string | null): string {
+  const text = String(value ?? '').trim()
+  return text || '-'
+}
+
+/** 品名/色号/规格/温度，换行拼接 */
+export function formatMaterialTestingLabelText(content: MaterialTestingLabelContent): string {
+  return [
+    `品名:${normalizeLine(content.productName)}`,
+    `色号:${normalizeLine(content.color)}`,
+    `规格:${normalizeLine(content.spec)}`,
+    `温度:${normalizeLine(content.temperature)}`,
+  ].join('\n')
+}
+
+/**
+ * 物料测试标签：左二维码，右文字。
+ * content 传字符串时兼容旧用法（整段作为右侧文案）。
+ */
 export function buildMaterialTestingLabelPage(
   testingId: number,
-  productName: string,
+  content: string | MaterialTestingLabelContent,
 ): SamplePrintLabelPage {
   const qrValue = JSON.stringify({ id: testingId })
+  const textValue = typeof content === 'string'
+    ? (content.trim() || '-')
+    : formatMaterialTestingLabelText(content)
 
   const elements: SamplePrintLabelElement[] = [
     {
@@ -52,14 +87,14 @@ export function buildMaterialTestingLabelPage(
         y: TEXT_Y,
         width: TEXT_WIDTH,
         height: TEXT_HEIGHT,
-        value: productName || '-',
+        value: textValue,
         fontSize: TEXT_FONT_SIZE,
         rotate: 0,
         lineMode: LINE_MODE_WRAP,
-        lineSpace: 0.2,
+        lineSpace: 0.15,
         letterSpace: 0,
         textAlignHorizontal: 0,
-        textAlignVertical: 1,
+        textAlignVertical: 0,
         bold: 0,
       },
     },

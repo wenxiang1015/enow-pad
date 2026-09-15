@@ -102,53 +102,26 @@ export const findClosestColIndex = (
 
 export interface StabilityScanPayload {
   id: number
-  temp: string
 }
 
-/** 解析稳定性扫码内容或 H5 入参，支持 JSON 与 id/temp 分开传参 */
-export const parseStabilityScanPayload = (
-  input?: string | Record<string, string | undefined> | null,
-): StabilityScanPayload | null => {
+/** 解析稳定性扫码内容，二维码为 {"id":xxx} */
+export const parseStabilityScanPayload = (input?: string | null): StabilityScanPayload | null => {
   if (!input)
     return null
-
-  if (typeof input === 'string') {
-    const raw = input.trim()
-    if (!raw)
-      return null
-    try {
-      const parsed = JSON.parse(raw) as { id?: number | string, temp?: string }
-      const id = Number(parsed.id)
-      const temp = String(parsed.temp || '').trim()
-      if (Number.isFinite(id) && id > 0 && temp)
-        return { id, temp }
-    }
-    catch {
-      return null
-    }
+  try {
+    const parsed = JSON.parse(String(input).trim()) as { id?: number | string }
+    const id = Number(parsed.id)
+    if (Number.isFinite(id) && id > 0)
+      return { id }
+  }
+  catch {
     return null
   }
-
-  const jsonKeys = ['scan', 'data', 'payload', 'q']
-  for (const key of jsonKeys) {
-    const raw = input[key]
-    if (!raw)
-      continue
-    const parsed = parseStabilityScanPayload(decodeURIComponent(raw))
-    if (parsed)
-      return parsed
-  }
-
-  const id = Number(input.id)
-  const temp = decodeURIComponent(String(input.temp || '')).trim()
-  if (Number.isFinite(id) && id > 0 && temp)
-    return { id, temp }
-
   return null
 }
 
 export const buildStabilityItemUrl = (payload: StabilityScanPayload) => {
-  return `/pagesRd/stability/item?id=${payload.id}&temp=${encodeURIComponent(payload.temp)}`
+  return `/pagesRd/stability/record?id=${payload.id}`
 }
 
 /** Normalize template/temperature strings for matching */

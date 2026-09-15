@@ -30,6 +30,7 @@ export interface Stability {
   endTime?: string
   conclusion?: string
   createdTime?: string
+  qrCode?: string
   recordArray?: string
   colArray?: string
   cycleRecordArray?: string

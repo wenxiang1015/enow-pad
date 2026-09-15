@@ -25,9 +25,9 @@ declare global {
   const canEditMesLotDayLineJson: typeof import('./utils/mesLotDayLineJson')['canEditMesLotDayLineJson']
   const canSubmitMesLotDayLineJson: typeof import('./utils/mesLotDayLineJson')['canSubmitMesLotDayLineJson']
   const clearDictData: typeof import('./utils/tools')['clearDictData']
-  const clearImageUploadBusy: typeof import('./utils/imageUploadBusy')['clearImageUploadBusy']
   const clearLocalAuthSession: typeof import('./utils/authSession')['clearLocalAuthSession']
   const clearMesLotDayLineJsonRejectInfo: typeof import('./utils/mesLotDayLineJson')['clearMesLotDayLineJsonRejectInfo']
+  const clearRememberedLogin: typeof import('./utils/rememberLogin')['clearRememberedLogin']
   const computed: typeof import('vue')['computed']
   const computedAsync: typeof import('@vueuse/core')['computedAsync']
   const computedEager: typeof import('@vueuse/core')['computedEager']
@@ -39,7 +39,6 @@ declare global {
   const createApp: typeof import('vue')['createApp']
   const createEventHook: typeof import('@vueuse/core')['createEventHook']
   const createGlobalState: typeof import('@vueuse/core')['createGlobalState']
-  const createImageUploadBusyToken: typeof import('./utils/imageUploadBusy')['createImageUploadBusyToken']
   const createInjectionState: typeof import('@vueuse/core')['createInjectionState']
   const createPinia: typeof import('pinia')['createPinia']
   const createReactiveFn: typeof import('@vueuse/core')['createReactiveFn']
@@ -62,6 +61,7 @@ declare global {
   const extendRef: typeof import('@vueuse/core')['extendRef']
   const filterParams: typeof import('./utils/tools')['filterParams']
   const fixedNumber: typeof import('./utils/number')['fixedNumber']
+  const forceHideLoading: typeof import('./utils/request')['forceHideLoading']
   const formatBcpLotCodes: typeof import('./utils/mesLotInspectionArray')['formatBcpLotCodes']
   const formatDateParam: typeof import('./utils/tools')['formatDateParam']
   const formatDisplayNumber: typeof import('./utils/number')['formatDisplayNumber']
@@ -69,6 +69,7 @@ declare global {
   const formatShiftText: typeof import('./utils/mesLotInspectionArray')['formatShiftText']
   const getActivePinia: typeof import('pinia')['getActivePinia']
   const getAge: typeof import('./utils/tools')['getAge']
+  const getCaptchaImage: typeof import('./api/auth')['getCaptchaImage']
   const getCurrentInstance: typeof import('vue')['getCurrentInstance']
   const getCurrentPath: typeof import('./utils/index')['getCurrentPath']
   const getCurrentScope: typeof import('vue')['getCurrentScope']
@@ -83,6 +84,7 @@ declare global {
   const getMesLotDayLineJsonStatus: typeof import('./utils/mesLotDayLineJson')['getMesLotDayLineJsonStatus']
   const getOptionsLabel: typeof import('./utils/tools')['getOptionsLabel']
   const getOptionsLabels: typeof import('./utils/tools')['getOptionsLabels']
+  const getRememberedLogin: typeof import('./utils/rememberLogin')['getRememberedLogin']
   const h: typeof import('vue')['h']
   const handleUnauthorizedSession: typeof import('./utils/authSession')['handleUnauthorizedSession']
   const hasLocalAuthToken: typeof import('./utils/authSession')['hasLocalAuthToken']
@@ -95,7 +97,6 @@ declare global {
   const injectLocal: typeof import('@vueuse/core')['injectLocal']
   const isDefined: typeof import('@vueuse/core')['isDefined']
   const isEnowSignErrorMessage: typeof import('./utils/sign')['isEnowSignErrorMessage']
-  const isImageUploadBusy: typeof import('./utils/imageUploadBusy')['isImageUploadBusy']
   const isNumeric: typeof import('./utils/number')['isNumeric']
   const isProxy: typeof import('vue')['isProxy']
   const isReactive: typeof import('vue')['isReactive']
@@ -190,10 +191,10 @@ declare global {
   const resolveRef: typeof import('@vueuse/core')['resolveRef']
   const resolveSignPath: typeof import('./utils/sign')['resolveSignPath']
   const resolveUnref: typeof import('@vueuse/core')['resolveUnref']
+  const saveRememberedLogin: typeof import('./utils/rememberLogin')['saveRememberedLogin']
   const secondToMinute: typeof import('./utils/tools')['secondToMinute']
   const serializeQueryParams: typeof import('./utils/sign')['serializeQueryParams']
   const setActivePinia: typeof import('pinia')['setActivePinia']
-  const setImageUploadBusy: typeof import('./utils/imageUploadBusy')['setImageUploadBusy']
   const setMapStoreSuffix: typeof import('pinia')['setMapStoreSuffix']
   const shallowReactive: typeof import('vue')['shallowReactive']
   const shallowReadonly: typeof import('vue')['shallowReadonly']
@@ -449,6 +450,7 @@ declare module 'vue' {
     readonly clearDictData: UnwrapRef<typeof import('./utils/tools')['clearDictData']>
     readonly clearLocalAuthSession: UnwrapRef<typeof import('./utils/authSession')['clearLocalAuthSession']>
     readonly clearMesLotDayLineJsonRejectInfo: UnwrapRef<typeof import('./utils/mesLotDayLineJson')['clearMesLotDayLineJsonRejectInfo']>
+    readonly clearRememberedLogin: UnwrapRef<typeof import('./utils/rememberLogin')['clearRememberedLogin']>
     readonly computed: UnwrapRef<typeof import('vue')['computed']>
     readonly computedAsync: UnwrapRef<typeof import('@vueuse/core')['computedAsync']>
     readonly computedEager: UnwrapRef<typeof import('@vueuse/core')['computedEager']>
@@ -482,6 +484,7 @@ declare module 'vue' {
     readonly extendRef: UnwrapRef<typeof import('@vueuse/core')['extendRef']>
     readonly filterParams: UnwrapRef<typeof import('./utils/tools')['filterParams']>
     readonly fixedNumber: UnwrapRef<typeof import('./utils/number')['fixedNumber']>
+    readonly forceHideLoading: UnwrapRef<typeof import('./utils/request')['forceHideLoading']>
     readonly formatBcpLotCodes: UnwrapRef<typeof import('./utils/mesLotInspectionArray')['formatBcpLotCodes']>
     readonly formatDateParam: UnwrapRef<typeof import('./utils/tools')['formatDateParam']>
     readonly formatDisplayNumber: UnwrapRef<typeof import('./utils/number')['formatDisplayNumber']>
@@ -489,6 +492,7 @@ declare module 'vue' {
     readonly formatShiftText: UnwrapRef<typeof import('./utils/mesLotInspectionArray')['formatShiftText']>
     readonly getActivePinia: UnwrapRef<typeof import('pinia')['getActivePinia']>
     readonly getAge: UnwrapRef<typeof import('./utils/tools')['getAge']>
+    readonly getCaptchaImage: UnwrapRef<typeof import('./api/auth')['getCaptchaImage']>
     readonly getCurrentInstance: UnwrapRef<typeof import('vue')['getCurrentInstance']>
     readonly getCurrentPath: UnwrapRef<typeof import('./utils/index')['getCurrentPath']>
     readonly getCurrentScope: UnwrapRef<typeof import('vue')['getCurrentScope']>
@@ -503,6 +507,7 @@ declare module 'vue' {
     readonly getMesLotDayLineJsonStatus: UnwrapRef<typeof import('./utils/mesLotDayLineJson')['getMesLotDayLineJsonStatus']>
     readonly getOptionsLabel: UnwrapRef<typeof import('./utils/tools')['getOptionsLabel']>
     readonly getOptionsLabels: UnwrapRef<typeof import('./utils/tools')['getOptionsLabels']>
+    readonly getRememberedLogin: UnwrapRef<typeof import('./utils/rememberLogin')['getRememberedLogin']>
     readonly h: UnwrapRef<typeof import('vue')['h']>
     readonly handleUnauthorizedSession: UnwrapRef<typeof import('./utils/authSession')['handleUnauthorizedSession']>
     readonly hasLocalAuthToken: UnwrapRef<typeof import('./utils/authSession')['hasLocalAuthToken']>
@@ -609,6 +614,7 @@ declare module 'vue' {
     readonly resolveRef: UnwrapRef<typeof import('@vueuse/core')['resolveRef']>
     readonly resolveSignPath: UnwrapRef<typeof import('./utils/sign')['resolveSignPath']>
     readonly resolveUnref: UnwrapRef<typeof import('@vueuse/core')['resolveUnref']>
+    readonly saveRememberedLogin: UnwrapRef<typeof import('./utils/rememberLogin')['saveRememberedLogin']>
     readonly secondToMinute: UnwrapRef<typeof import('./utils/tools')['secondToMinute']>
     readonly serializeQueryParams: UnwrapRef<typeof import('./utils/sign')['serializeQueryParams']>
     readonly setActivePinia: UnwrapRef<typeof import('pinia')['setActivePinia']>

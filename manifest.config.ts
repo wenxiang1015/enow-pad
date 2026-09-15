@@ -67,22 +67,22 @@ export default defineManifestConfig({
           '<uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>',
         ],
       },
-      /* 启动图（.9.png 适配横屏平板拉伸） */
+      /* 启动图（.9.png 适配横屏平板拉伸；放 src/static 以便打进 App 自定义基座） */
       splashscreen: {
         androidStyle: 'default',
         android: {
-          hdpi: 'unpackage/res/beginBC/YN_480x762.9.png',
-          xhdpi: 'unpackage/res/beginBC/YN_720x1242.9.png',
-          xxhdpi: 'unpackage/res/beginBC/YN_1080x1882.9.png',
+          hdpi: 'static/app/splash/YN_480x762.9.png',
+          xhdpi: 'static/app/splash/YN_720x1242.9.png',
+          xxhdpi: 'static/app/splash/YN_1080x1882.9.png',
         },
       },
       /* 应用图标 */
       icons: {
         android: {
-          hdpi: 'unpackage/res/icons/72x72.png',
-          xhdpi: 'unpackage/res/icons/96x96.png',
-          xxhdpi: 'unpackage/res/icons/144x144.png',
-          xxxhdpi: 'unpackage/res/icons/192x192.png',
+          hdpi: 'static/app/icons/72x72.png',
+          xhdpi: 'static/app/icons/96x96.png',
+          xxhdpi: 'static/app/icons/144x144.png',
+          xxxhdpi: 'static/app/icons/192x192.png',
         },
       },
       /* ios打包配置 */

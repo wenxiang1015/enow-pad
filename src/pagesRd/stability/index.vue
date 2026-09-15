@@ -3,7 +3,9 @@ import type { Options } from '@/types/common/options'
 import type { TableData } from '@/types/common/tableData'
 import type { Stability } from '@/types/rd/stability'
 import { onLoad, onPullDownRefresh, onUnload } from '@dcloudio/uni-app'
+import { useStabilityPrint } from '@/composables/rd/useStabilityPrint'
 import { useGlobalToast } from '@/composables/useGlobalToast'
+import { ensureBluetoothScanReady } from '@/utils/bluetoothScan'
 import { parseStabilityScanPayload } from '@/utils/rd/stabilityRecord'
 import http from '@/utils/request'
 import { navTo } from '@/utils/tools'
@@ -17,6 +19,7 @@ definePage({
 })
 
 const toast = useGlobalToast()
+const { printStabilityLabel } = useStabilityPrint()
 const showSearch = ref(false)
 const showFactoryPicker = ref(false)
 const btnLoading = ref(false)
@@ -142,6 +145,36 @@ const handleRecords = (row: Stability) => {
   navTo(`/pagesRd/stability/record?id=${row.id}`)
 }
 
+const openBluetooth = async () => {
+  // #ifdef APP-PLUS
+  if (!uni.$enowPrinter?.searchBluetoothDevices) {
+    toast.error('当前安装包未包含精臣打印插件')
+    return
+  }
+  const ready = await ensureBluetoothScanReady()
+  if (!ready)
+    return
+  navTo('/pages/common/bluetooth')
+  // #endif
+
+  // #ifndef APP-PLUS
+  toast.warning('蓝牙打印仅支持 App 端')
+  // #endif
+}
+
+const handlePrint = async (row: Stability) => {
+  await printStabilityLabel(row)
+}
+
+const previewQrCode = (url?: string) => {
+  if (!url)
+    return
+  uni.previewImage({
+    urls: [url],
+    current: url,
+  })
+}
+
 const handleScan = async () => {
   try {
     const res = await uni.scanCode({
@@ -157,7 +190,6 @@ const handleScan = async () => {
       toast.error('二维码格式不正确')
       return
     }
-    // 扫码只取稳定性记录 id，忽略温度，进入按日期列填写页
     navTo(`/pagesRd/stability/record?id=${parsed.id}`)
   }
   catch (error: unknown) {
@@ -189,6 +221,9 @@ onPullDownRefresh(async () => {
       <view class="toolbar-left">
         <wd-button size="small" plain @click="showSearch = !showSearch">
           {{ showSearch ? '收起筛选' : '展开筛选' }}
+        </wd-button>
+        <wd-button size="small" plain @click="openBluetooth">
+          蓝牙
         </wd-button>
         <view class="scan-btn" @click="handleScan">
           <wd-icon name="scan" size="24px" color="var(--wot-color-theme, #4d80f0)" />
@@ -239,6 +274,20 @@ onPullDownRefresh(async () => {
 
     <AppTable :data="dataArray">
       <wd-table-column prop="id" label="编号" align="center" :width="80" />
+      <wd-table-column prop="qrCode" label="二维码" align="center" :width="80">
+        <template #value="{ row }">
+          <image
+            v-if="row.qrCode"
+            class="qr-thumb"
+            :src="row.qrCode"
+            mode="aspectFit"
+            @click.stop="previewQrCode(row.qrCode)"
+          />
+          <text v-else>
+            -
+          </text>
+        </template>
+      </wd-table-column>
       <wd-table-column prop="customerName" label="工厂" align="center" :width="80">
         <template #value="{ row }">
           {{ optionLabel(factoryOptions, row.customerName) }}
@@ -321,9 +370,16 @@ onPullDownRefresh(async () => {
           {{ formatDate(row.createdTime) }}
         </template>
       </wd-table-column>
-      <AppTableActionsColumn :width="100">
+      <AppTableActionsColumn :width="120">
         <template #default="{ row }">
-          <wd-button v-if="row.recordArray" size="small" icon="ordered-list" @click="handleRecords(row)" />
+          <view class="row-actions">
+            <view @click="handlePrint(row)">
+              <wd-icon name="printer" color="var(--wot-text-secondary)" />
+            </view>
+            <view v-if="row.recordArray" @click="handleRecords(row)">
+              <wd-icon name="ordered-list" color="var(--wot-text-secondary)" />
+            </view>
+          </view>
         </template>
       </AppTableActionsColumn>
     </AppTable>
@@ -373,6 +429,18 @@ onPullDownRefresh(async () => {
   display: flex;
   gap: 8px;
   padding: 8px 0 12px;
+}
+
+.row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.qr-thumb {
+  width: 50px;
+  height: 50px;
 }
 
 .text-yes {

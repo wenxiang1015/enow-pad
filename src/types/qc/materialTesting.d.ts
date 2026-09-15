@@ -12,11 +12,17 @@ export interface QcMaterialTesting {
   formName?: string
   labCode?: string
   productName?: string
+  /** 色号/香型 */
+  itemName?: string
+  /** 规格 */
+  spec?: string
   qrCode?: string
   standardType?: string
   startDate?: string
   endDate?: string
   nextDate?: string
+  /** 0进行中 1已完成 */
+  stage?: string
   testPhase?: string
   gzlType?: string
   conclusion?: string

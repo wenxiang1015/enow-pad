@@ -11,7 +11,7 @@ import {
   getLotRuleItemTypeLabel,
   getLotRuleMb005Label,
 } from '@/utils/production/lotRulePreview'
-import { buildLotRuleDescription, buildLotRulePreviewText, parseLotRuleItems } from '@/utils/production/lotRuleValidate'
+import { buildLotRuleDescription, buildLotRulePreviewText, parseLotRuleImgs, parseLotRuleItems } from '@/utils/production/lotRuleValidate'
 import http from '@/utils/request'
 
 definePage({
@@ -24,7 +24,7 @@ definePage({
 interface LotRuleInitParams {
   id?: number
   customerId?: number
-  type?: string
+  mb005?: string
 }
 
 const toast = useGlobalToast()
@@ -46,6 +46,16 @@ const previewText = computed(() => {
     return ''
   return buildLotRulePreviewText(itemArray)
 })
+const imgList = computed(() => parseLotRuleImgs(lotRule.data?.imgs))
+
+const previewImgs = (index: number) => {
+  if (!imgList.value.length)
+    return
+  uni.previewImage({
+    current: index,
+    urls: imgList.value,
+  })
+}
 
 const itemTableData = computed(() => itemArray.map((item, index) => ({
   label: item.label || `${labels.itemPrefix}${index + 1}`,
@@ -53,28 +63,6 @@ const itemTableData = computed(() => itemArray.map((item, index) => ({
   config: getLotRuleItemDetailText(item),
   remark: item.remark || '-',
 })))
-
-const matchGuideLines = computed(() => {
-  const lines = [
-    `1. ${labels.matchGuideCustomer}`,
-    `2. ${labels.matchGuideItemCode}`,
-    `3. ${labels.matchGuidePriority}`,
-    `4. ${labels.matchGuideSegment}`,
-  ]
-
-  if (!itemArray.length)
-    return lines
-
-  itemArray.forEach((item, index) => {
-    const name = item.label || `${labels.itemPrefix}${index + 1}`
-    const typeLabel = getLotRuleItemTypeLabel(item.type)
-    const config = getLotRuleItemDetailText(item)
-    lines.push(`${index + 5}. 【${name}】${typeLabel}：${config}`)
-  })
-
-  lines.push(`${itemArray.length + 5}. ${labels.matchGuideTail}`)
-  return lines
-})
 
 const applyLotRule = (data: LotRule | null) => {
   lotRule.data = data
@@ -91,10 +79,10 @@ const loadById = async (id: number) => {
     applyLotRule(null)
 }
 
-const loadByParams = async (customerId: number, type: string) => {
+const loadByParams = async (customerId: number, mb005: string) => {
   const res: ApiResult<LotRule | null> = await http.get('/production/lotRule/getByParams', {
     customerId,
-    type,
+    mb005,
   }, { skipLoading: true })
   if (res.code === 200 && res.data)
     applyLotRule(res.data)
@@ -109,8 +97,8 @@ const init = async (params: LotRuleInitParams) => {
       await loadById(Number(params.id))
       return
     }
-    if (params.customerId && params.type) {
-      await loadByParams(Number(params.customerId), params.type)
+    if (params.customerId && params.mb005) {
+      await loadByParams(Number(params.customerId), params.mb005)
       return
     }
     applyLotRule(null)
@@ -134,9 +122,9 @@ onLoad((query) => {
 
   const id = query?.id ? Number(query.id) : undefined
   const customerId = query?.customerId ? Number(query.customerId) : undefined
-  const type = query?.type ? String(query.type) : undefined
-  if (id || (customerId && type))
-    init({ id, customerId, type })
+  const mb005 = query?.mb005 ? String(query.mb005) : undefined
+  if (id || (customerId && mb005))
+    init({ id, customerId, mb005 })
 })
 
 onUnload(() => {
@@ -152,14 +140,21 @@ onUnload(() => {
     <template v-else>
       <view class="section-card match-guide">
         <view class="section-card__title">
-          {{ labels.matchGuideTitle }}
+          匹配规则(优先级从上往下递减):
         </view>
-        <view
-          v-for="(line, index) in matchGuideLines"
-          :key="`match-guide-${index}`"
-          class="match-guide__line"
-        >
-          {{ line }}
+        <view class="match-guide__line">
+          <view>1.客户+品号专属规则</view>
+          <view>2.客户+品类专属规则</view>
+          <view>3.客户+通用规则</view>
+          <view>4.品类+通用规则</view>
+          <view>5.通用规则</view>
+        </view>
+        <view class="section-card__title">
+          填写注意事项:
+        </view>
+        <view class="match-guide__line">
+          <view>1.填写时要严格匹配空格与换行(批号开始结束位置不能用空格与换行，不可以连续换行，或者连续空格)</view>
+          <view>2.由于e10系统限制，请在录入e10系统时(人为遵守上面规则，由于e10系统无法录入换行，这里保存的时候会另外存一份e10物料批号自动转换行为空格，方便与e10系统匹配)</view>
         </view>
       </view>
 
@@ -181,6 +176,21 @@ onUnload(() => {
         </wd-form-item>
         <wd-form-item :title="labels.pubDate">
           {{ lotRule.data.pubDate || '-' }}
+        </wd-form-item>
+        <wd-form-item :title="labels.imgs">
+          <view v-if="imgList.length" class="img-list">
+            <image
+              v-for="(url, index) in imgList"
+              :key="`${url}-${index}`"
+              class="img-list__item"
+              :src="url"
+              mode="aspectFit"
+              @click="previewImgs(index)"
+            />
+          </view>
+          <text v-else>
+            -
+          </text>
         </wd-form-item>
         <wd-form-item :title="labels.remark">
           {{ lotRule.data.remark || '-' }}
@@ -275,21 +285,32 @@ onUnload(() => {
   color: #909399;
 }
 
+.img-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+  width: 100%;
+}
+
+.img-list__item {
+  width: 100%;
+  height: 360rpx;
+  display: block;
+  border-radius: 8rpx;
+  background: #f5f5f5;
+}
+
 .match-guide {
   background-color: #f4f8ff;
   border-color: #c6dbff;
 }
 
 .match-guide__line {
-  margin-top: 10rpx;
+  margin-bottom: 20rpx;
   font-size: 24rpx;
   line-height: 1.6;
   color: #606266;
   word-break: break-all;
-
-  &:first-of-type {
-    margin-top: 0;
-  }
 }
 
 .rule-preview__bar {

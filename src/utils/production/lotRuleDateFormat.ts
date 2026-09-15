@@ -42,6 +42,14 @@ export function isLotRuleSpaceItem(item?: LotRuleItemLike | null) {
   return !!item && item.type === 'space'
 }
 
+export function isLotRuleNewlineItem(item?: LotRuleItemLike | null) {
+  return !!item && item.type === 'newline'
+}
+
+export function isLotRuleSpecItem(item?: LotRuleItemLike | null) {
+  return !!item && item.type === 'spec'
+}
+
 export function isLotRuleDictItem(item?: LotRuleItemLike | null) {
   return !!item && (item.type === 'dict' || !item.type)
 }
@@ -55,7 +63,21 @@ export function getLotRuleSpaceValue(item?: LotRuleItemLike | null) {
   return ' '.repeat(getLotRuleSpaceCount(item))
 }
 
+export function getLotRuleNewlineCount(item?: LotRuleItemLike | null) {
+  const count = Number(item?.newlineCount)
+  return Number.isFinite(count) && count > 0 ? Math.floor(count) : 1
+}
+
+export function getLotRuleNewlineValue(item?: LotRuleItemLike | null) {
+  return '\n'.repeat(getLotRuleNewlineCount(item))
+}
+
+export function getLotRuleSpecPreview(spec?: string | null) {
+  return spec || '[规格]'
+}
+
 interface LotRuleItemLike {
   type?: string
   spaceCount?: number
+  newlineCount?: number
 }

@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { onUnload } from '@dcloudio/uni-app'
 import { onMounted, ref } from 'vue'
 import { useGlobalToast } from '@/composables/useGlobalToast'
 import { ensureBluetoothScanReady } from '@/utils/bluetoothScan'
+import { forceHideLoading } from '@/utils/request'
 
 definePage({
   name: 'bluetooth',
@@ -14,6 +16,8 @@ const toast = useGlobalToast()
 const deviceData = ref<EnowPrinterDevice[]>([])
 const printDevice = ref<EnowPrinterDevice | null>(null)
 const pluginMissing = ref(false)
+const searching = ref(false)
+let searchToken = 0
 
 function normalizeDevices(printers: EnowPrinterDevice[]) {
   const seen = new Set<string>()
@@ -48,6 +52,45 @@ async function refreshConnectedDevice() {
   }
 }
 
+const handleSearchDevice = async () => {
+  if (pluginMissing.value) {
+    toast.error('当前安装包未集成精臣打印插件 JCSDK-JCApiModule，请使用自定义基座或离线打包 APK')
+    return
+  }
+  if (searching.value) {
+    return
+  }
+  const ready = await ensureBluetoothScanReady()
+  if (!ready) {
+    return
+  }
+  const token = ++searchToken
+  searching.value = true
+  uni.showLoading({ title: '搜索打印机中...' })
+  try {
+    const printers = await uni.$enowPrinter?.searchBluetoothDevices?.()
+    if (token !== searchToken) {
+      return
+    }
+    deviceData.value = normalizeDevices(printers || [])
+    await refreshConnectedDevice()
+  }
+  catch (error) {
+    if (token !== searchToken) {
+      return
+    }
+    const message = error instanceof Error ? error.message : '搜索打印机失败'
+    toast.error(message)
+    deviceData.value = []
+  }
+  finally {
+    if (token === searchToken) {
+      searching.value = false
+    }
+    forceHideLoading()
+  }
+}
+
 const cancelConnect = async () => {
   try {
     await uni.$enowPrinter?.disconnect?.()
@@ -59,32 +102,10 @@ const cancelConnect = async () => {
   await handleSearchDevice()
 }
 
-const handleSearchDevice = async () => {
-  if (pluginMissing.value) {
-    toast.error('当前安装包未集成精臣打印插件 JCSDK-JCApiModule，请使用自定义基座或离线打包 APK')
-    return
-  }
-  const ready = await ensureBluetoothScanReady()
-  if (!ready) {
-    return
-  }
-  uni.showLoading({ title: '搜索打印机中...' })
-  try {
-    const printers = await uni.$enowPrinter?.searchBluetoothDevices?.()
-    deviceData.value = normalizeDevices(printers || [])
-    await refreshConnectedDevice()
-  }
-  catch (error) {
-    const message = error instanceof Error ? error.message : '搜索打印机失败'
-    toast.error(message)
-    deviceData.value = []
-  }
-  finally {
-    uni.hideLoading()
-  }
-}
-
 const handleConnect = async (item: EnowPrinterDevice) => {
+  if (searching.value) {
+    return
+  }
   uni.showLoading({ title: '正在连接中...' })
   try {
     await uni.$enowPrinter?.connect?.({ ...item })
@@ -97,7 +118,7 @@ const handleConnect = async (item: EnowPrinterDevice) => {
     toast.error(message)
   }
   finally {
-    uni.hideLoading()
+    forceHideLoading()
   }
 }
 
@@ -122,6 +143,13 @@ onMounted(async () => {
   toast.warning('蓝牙打印仅支持 App 端')
   // #endif
 })
+
+onUnload(() => {
+  // 搜索/连接过程中返回上一页时，必须清掉全局 loading 遮罩，否则上一页会点不动
+  searchToken += 1
+  searching.value = false
+  forceHideLoading()
+})
 </script>
 
 <template>
@@ -136,8 +164,12 @@ onMounted(async () => {
       </view>
       <view class="device-row">
         <view class="device-info">
-          <text class="device-name">{{ printDevice.name || '-' }}</text>
-          <text class="device-address">{{ printDevice.address }}</text>
+          <text class="device-name">
+            {{ printDevice.name || '-' }}
+          </text>
+          <text class="device-address">
+            {{ printDevice.address }}
+          </text>
         </view>
         <wd-button size="small" plain @click="cancelConnect">
           断开
@@ -146,9 +178,11 @@ onMounted(async () => {
     </view>
 
     <view class="toolbar">
-      <text class="hint">共搜索到 {{ deviceData.length }} 个蓝牙设备</text>
-      <wd-button size="small" plain :disabled="pluginMissing" @click="handleSearchDevice">
-        重新搜索
+      <text class="hint">
+        共搜索到 {{ deviceData.length }} 个蓝牙设备
+      </text>
+      <wd-button size="small" plain :disabled="pluginMissing || searching" @click="handleSearchDevice">
+        {{ searching ? '搜索中...' : '重新搜索' }}
       </wd-button>
     </view>
 
@@ -160,8 +194,12 @@ onMounted(async () => {
         @click="handleConnect(item)"
       >
         <view class="device-info">
-          <text class="device-name">{{ item.name }}</text>
-          <text class="device-address">{{ item.address }}</text>
+          <text class="device-name">
+            {{ item.name }}
+          </text>
+          <text class="device-address">
+            {{ item.address }}
+          </text>
         </view>
         <wd-icon name="link" size="18px" />
       </view>

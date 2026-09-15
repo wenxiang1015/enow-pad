@@ -42,16 +42,46 @@ function buildHeaders(extra?: HttpExtraConfig, signUrl?: string) {
   return headers
 }
 
+/** 并发请求共用一个 loading；强制清掉残留遮罩（蓝牙页中断返回时常见） */
+let loadingCount = 0
+
+export function forceHideLoading() {
+  loadingCount = 0
+  try {
+    uni.hideLoading()
+  }
+  catch {
+    // ignore
+  }
+}
+
 async function withLoading<T>(skipLoading: boolean | undefined, run: () => Promise<T>): Promise<T> {
   if (!skipLoading) {
-    await uni.showLoading({ title: '加载中...', mask: true })
+    if (loadingCount === 0) {
+      try {
+        await uni.showLoading({ title: '加载中...', mask: true })
+      }
+      catch {
+        // ignore showLoading race on App
+      }
+    }
+    loadingCount++
   }
   try {
     return await run()
   }
   finally {
-    if (!skipLoading)
-      uni.hideLoading()
+    if (!skipLoading) {
+      loadingCount = Math.max(0, loadingCount - 1)
+      if (loadingCount === 0) {
+        try {
+          uni.hideLoading()
+        }
+        catch {
+          // ignore
+        }
+      }
+    }
   }
 }
 

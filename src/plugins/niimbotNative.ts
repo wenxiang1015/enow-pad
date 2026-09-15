@@ -48,7 +48,7 @@ function ensurePlugin(method: keyof JCNativePlugin) {
     throw new Error('当前调试基座未包含精臣打印插件，请使用包含 JCSDK-JCApiModule 的自定义基座运行')
   }
   if (typeof plugin[method] !== 'function') {
-    throw new Error(`精臣打印插件缺少方法：${String(method)}`)
+    throw new TypeError(`精臣打印插件缺少方法：${String(method)}`)
   }
   return plugin
 }
@@ -93,10 +93,60 @@ export function createNiimbotPrinterBridge(): EnowPrinterPlugin {
       await ensureSdkReady()
       await openBluetoothAdapter()
       const plugin = ensurePlugin('getBluetoothDevices')
-      return invokeCallback<EnowPrinterDevice[]>((resolve) => {
-        plugin.getBluetoothDevices?.((devices) => {
-          resolve(Array.isArray(devices) ? devices : [])
-        })
+      // JCSDK 的 getBluetoothDevices 是发现回调，无设备时可能永不回调；必须带超时，避免一直卡在 loading
+      const SCAN_MS = 8000
+      return new Promise<EnowPrinterDevice[]>((resolve, reject) => {
+        const found: EnowPrinterDevice[] = []
+        const seen = new Set<string>()
+        let settled = false
+        let earlyTimer: ReturnType<typeof setTimeout> | null = null
+        let timer: ReturnType<typeof setTimeout> | null = null
+
+        const finish = (list: EnowPrinterDevice[]) => {
+          if (settled)
+            return
+          settled = true
+          if (timer)
+            clearTimeout(timer)
+          if (earlyTimer)
+            clearTimeout(earlyTimer)
+          resolve(list)
+        }
+
+        timer = setTimeout(() => {
+          finish([...found])
+        }, SCAN_MS)
+
+        try {
+          plugin.getBluetoothDevices?.((devices) => {
+            if (settled)
+              return
+            const list = Array.isArray(devices) ? devices : []
+            for (const device of list) {
+              const address = String(device?.address || '').trim()
+              const name = String(device?.name || '').trim()
+              const key = address || name
+              if (!key || seen.has(key))
+                continue
+              seen.add(key)
+              found.push(device)
+            }
+            // 已扫到设备时略等一会再结束，兼顾增量发现与及时关闭 loading
+            if (found.length && !earlyTimer) {
+              earlyTimer = setTimeout(() => finish([...found]), 1200)
+            }
+          })
+        }
+        catch (error) {
+          if (settled)
+            return
+          settled = true
+          if (timer)
+            clearTimeout(timer)
+          if (earlyTimer)
+            clearTimeout(earlyTimer)
+          reject(error)
+        }
       })
     },
 

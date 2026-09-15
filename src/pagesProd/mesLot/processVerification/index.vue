@@ -515,17 +515,17 @@ onPullDownRefresh(handleRefresh)
   </wd-form>
 
   <wd-table :data="dataArray">
-    <wd-table-column prop="equipmentNo" label="生产线" fixed align="center" :width="100" />
-    <wd-table-column prop="lotNo" label="生产批" fixed align="center" :width="220" />
-    <wd-table-column prop="batchNumber" label="批号" fixed align="center" :width="140" />
-    <wd-table-column prop="itemCode" label="品号" fixed align="center" :width="120" />
-    <wd-table-column prop="itemName" label="品名" fixed align="center" :width="320" />
-    <wd-table-column prop="attributionDate" label="报工日期" fixed align="center" :width="120">
+    <wd-table-column prop="equipmentNo" label="生产线" fixed align="center" :width="80" />
+    <wd-table-column prop="lotNo" label="生产批" fixed align="center" :width="150" />
+    <wd-table-column prop="batchNumber" label="批号" fixed align="center" :width="120" />
+    <wd-table-column prop="itemCode" label="品号" fixed align="center" :width="80" />
+    <wd-table-column prop="itemName" label="品名" fixed align="center" :width="180" />
+    <wd-table-column prop="attributionDate" label="报工日期" fixed align="center" :width="110">
       <template #value="{ row }">
         {{ formatDate(row.attributionDate) }}
       </template>
     </wd-table-column>
-    <wd-table-column prop="shift" label="班次" fixed align="center" :width="80">
+    <wd-table-column prop="shift" label="班次" fixed align="center" :width="60">
       <template #value="{ row }">
         {{ formatShift(row.shift) }}
       </template>
@@ -594,7 +594,7 @@ onPullDownRefresh(handleRefresh)
         </text>
       </template>
     </wd-table-column>
-    <wd-table-column prop="id" label="取样" align="center" :width="80">
+    <wd-table-column prop="id" label="裸品取样" align="center" :width="80">
       <template #value="{ row: item }">
         <view class="table-op-btn table-op-btn-inspection" @click="navigateToSample(item)">
           <wd-icon name="menu-unfold" color="#4b8f86" size="20px" />

@@ -488,14 +488,21 @@ const computeGzlColumn = (bcpItem: any, colIndex: number) => {
   const key = `c_${colIndex}`
 
   const bw = Number(bwRow?.[key])
-  const gw = Number(gwRow?.[key])
+  const nw = Number(nwRow?.[key])
 
+  // 与 enow-app 一致：填瓶重+净重，反算毛重
   let computedNw: number | undefined
-  if (!Number.isNaN(bw) && !Number.isNaN(gw))
-    computedNw = Number((gw - bw).toFixed(2))
-
-  if (nwRow)
-    nwRow[key] = computedNw
+  if (!Number.isNaN(bw) && !Number.isNaN(nw)) {
+    if (gwRow)
+      gwRow[key] = Number((nw + bw).toFixed(2))
+    computedNw = nw
+  }
+  else {
+    if (gwRow)
+      gwRow[key] = undefined
+    if (!Number.isNaN(nw))
+      computedNw = nw
+  }
 
   const gravity = Number(bcpItem.gravity)
   if (vRow) {
@@ -539,6 +546,18 @@ const createBcpItem = () => ({
   jhlArray: buildJhlArray(),
   jhlGroup: [] as any[],
 })
+
+/** 回写 mes_lot_day_line.bcp_array 时只保留基础字段 */
+const BCP_BASIC_KEYS = ['lotCode', 'itemCode', 'md003', 'md001', 'unit', 'gravity', 'upperLimit', 'lowerLimit'] as const
+
+const pickBcpBasicFields = (item: any) => {
+  const result: Record<string, any> = {}
+  for (const key of BCP_BASIC_KEYS)
+    result[key] = item[key] ?? ''
+  if (!result.itemCode && result.md003)
+    result.itemCode = result.md003
+  return result
+}
 
 const addBcpGroup = () => {
   const item = createBcpItem()
@@ -780,11 +799,15 @@ const resetLocalRejectInfo = (status: string) => {
 }
 const buildTypeRequestPayload = (jsonForm: any) => {
   const jsonKey = getMesLotDayLineJsonField(currentType.value as MesLotDayLineJsonType)
-  return {
+  const payload: any = {
     id: mesLotDayLine.id,
     auditType: currentType.value,
     [jsonKey]: JSON.stringify(jsonForm),
   }
+  // 后端 saveTypeJson/submitType 只认请求体顶层 bcpArray，写入列 bcp_array
+  if (currentType.value === 'first')
+    payload.bcpArray = JSON.stringify(bcpArray.map(pickBcpBasicFields))
+  return payload
 }
 
 /** 确认项：指定字段含关键字且检查结果为「符合」 */
@@ -1177,7 +1200,7 @@ onUnload(() => {
           >
             <template #value="{ row }">
               <wd-input
-                v-if="['gw', 'bw'].includes(row.value)"
+                v-if="['bw', 'nw'].includes(row.value)"
                 v-model="row[`c_${i - 1}`]"
                 type="number"
                 size="mini"

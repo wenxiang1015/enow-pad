@@ -17,7 +17,6 @@ import {
   getCellValue,
   getGroupColumnRecordMeta,
   parseJsonArray,
-  parseStabilityScanPayload,
   setGroupCellValue,
 } from '@/utils/rd/stabilityRecord'
 import http from '@/utils/request'
@@ -207,12 +206,13 @@ const submit = async () => {
 }
 
 onLoad(async (options) => {
-  const payload = parseStabilityScanPayload(options as Record<string, string | undefined>)
-  if (!payload) {
+  const id = Number(options?.id)
+  const temp = decodeURIComponent(String(options?.temp || '')).trim()
+  if (!Number.isFinite(id) || id <= 0 || !temp) {
     toast.error('缺少 id 或 temp 参数')
     return
   }
-  await loadDetail(payload.id, payload.temp)
+  await loadDetail(id, temp)
 })
 </script>
 

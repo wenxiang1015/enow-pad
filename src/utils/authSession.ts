@@ -57,11 +57,11 @@ function isOnLoginPage(): boolean {
 }
 
 /**
- * 401 ��¼ʧЧʱ�����Ự����ת��¼ҳ��
- * ��¼ҳ / δ��¼̬����������Ч token��ʱ��������ֱ����ת��
- * ����������HTTP 200 + ҵ�� code 401��
+ * 401 登录失效时清理会话并跳转登录页
+ * 登录页 / 未登录态（无有效 token）时不弹窗，直接跳转
+ * 兼容若依：HTTP 200 + 业务 code 401
  */
-export function handleUnauthorizedSession(message = '��¼�ѹ��ڣ������µ�¼') {
+export function handleUnauthorizedSession(message = '登录已过期，请重新登录') {
   if (unauthorizedHandling)
     return
   unauthorizedHandling = true
@@ -92,10 +92,10 @@ export function handleUnauthorizedSession(message = '��¼�ѹ��ڣ��
   }
 
   uni.showModal({
-    title: '��ʾ',
+    title: '提示',
     content: message,
     showCancel: false,
-    confirmText: '���µ�¼',
+    confirmText: '重新登录',
     success: goLogin,
     fail: goLogin,
   })
