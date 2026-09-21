@@ -34,6 +34,8 @@ const dataArray = ref<CpInspection[]>([])
 const total = ref(0)
 const itemArray = ref<any[]>([])
 const hasDropTest = computed(() => itemArray.value.some(item => String(item.label ?? '').includes('单品跌落测试')))
+const isFilledNum = (value: unknown) => value !== null && value !== undefined && value !== ''
+const hasSamplingNums = computed(() => isFilledNum(currentDayLine.wgNums) && isFilledNum(currentDayLine.gnNums))
 const bcpArrayData = computed<MesLotBcpItem[]>(() => {
   if (!currentDayLine.bcpArray)
     return []
@@ -380,6 +382,7 @@ onUnload(() => {
       </view>
     </view>
 
+    <template v-if="hasSamplingNums">
     <view class="action-bar">
       <wd-button size="small" block @click="navigateToSave()">
         添加
@@ -446,6 +449,7 @@ onUnload(() => {
         <text class="ali-icon ali-tubiao_tijiao" />
       </wd-button>
     </view>
+    </template>
   </view>
 </template>
 

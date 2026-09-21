@@ -9,6 +9,7 @@ type _LocationUrl =
   "/pages/about/index" |
   "/pages/common/bluetooth" |
   "/pagesProd/index" |
+  "/pagesProd/equipmentException/evaluate" |
   "/pagesProd/equipmentException/index" |
   "/pagesProd/equipmentException/list" |
   "/pagesProd/equipmentException/save" |

@@ -79,6 +79,33 @@ const renderJsonIcon = (value?: string) => {
   return 'hidden'
 }
 const canShowQcJsonCell = (value?: string) => renderJsonIcon(value) !== 'hidden'
+
+const formatWorkDate = (value?: string) => {
+  if (!value)
+    return '-'
+  return formatDateParam(value) || value
+}
+
+const copyRowBasicInfo = async (row: MesLotDayLine) => {
+  const text = [
+    `生产批：${row.lotNo || '-'}`,
+    `物料批：${row.lotCode || '-'}`,
+    `日期：${formatWorkDate(row.workDate)}`,
+    `班次：${getOptionsLabel(sailingsOptions, row.sailings) || '-'}`,
+    `线号：${row.lineNo || '-'}`,
+    `工厂：${getOptionsLabel(factoryOptions, row.factory) || '-'}`,
+    `品号：${row.productNo || '-'}`,
+    `品名：${row.productName || '-'}`,
+  ].join('\n')
+  try {
+    await uni.setClipboardData({ data: text })
+    toast.success('已复制')
+  }
+  catch {
+    toast.error('复制失败')
+  }
+}
+
 const formatBcpArrayText = (value?: string) => {
   if (!value)
     return ''
@@ -311,7 +338,13 @@ onUnload(() => {
   </wd-form>
 
   <wd-table :data="dataArray">
-    <wd-table-column prop="lotNo" label="生产批" fixed align="center" :width="160" />
+    <wd-table-column prop="lotNo" label="生产批" fixed align="center" :width="160">
+      <template #value="{ row }">
+        <text class="copyable-cell" @click.stop="copyRowBasicInfo(row)">
+          {{ row.lotNo || '-' }}
+        </text>
+      </template>
+    </wd-table-column>
     <wd-table-column prop="lotCode" label="物料批" align="center" :width="160" />
     <wd-table-column prop="workDate" label="日期" align="center" :width="140" />
     <wd-table-column prop="sailings" label="班次" align="center" width="120px">
@@ -373,7 +406,7 @@ onUnload(() => {
           >
             <text class="ali-icon ali-chexiao" />
           </wd-button>
-          <wd-icon name="edit" color="var(--wot-text-secondary)" @click="navigateToInspection(row)" />
+          <wd-icon v-if="['0','3'].includes(row.status)" name="edit" color="var(--wot-text-secondary)" @click="navigateToInspection(row)" />
         </view>
       </template>
     </wd-table-column>
@@ -457,5 +490,9 @@ onUnload(() => {
   line-height: 1.6;
   font-size: 24rpx;
   word-break: break-all;
+}
+
+.copyable-cell {
+  color: var(--wot-theme-color, #4d80f0);
 }
 </style>

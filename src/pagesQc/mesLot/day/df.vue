@@ -212,6 +212,7 @@ const applySemiLotSelection = (bcpItem: any, lotCode: string | number | undefine
     bcpItem.upperLimit = ''
     bcpItem.lowerLimit = ''
     bcpItem.gravity = ''
+    recomputeBcpItemGzl(bcpItem)
     return
   }
   const arrivalItem = semiLotList.find(row => String(row.lotCode) === String(lotCode))
@@ -243,6 +244,15 @@ const openSemiLotPicker = (bcpIndex: number) => {
     return
   currentBcpIndex.value = bcpIndex
   showBcpPicker.value = true
+}
+
+const clearSemiLot = (bcpIndex: number) => {
+  if (isFormReadonly.value)
+    return
+  const bcpItem = bcpArray[bcpIndex]
+  if (!bcpItem)
+    return
+  applySemiLotSelection(bcpItem, '')
 }
 
 const currentTypeLabel = computed(() => {
@@ -1159,13 +1169,21 @@ onUnload(() => {
               :class="{ 'page-mes-df__readonly': isFormReadonly }"
               @click="openSemiLotPicker(Number(bIndex))"
             >
-              <text>{{ getOptionsLabel(semiLotOptions, bcpItem.lotCode) || bcpItem.lotCode || '请选择' }}</text>
+              <text class="jhl-bcp-picker-text">
+                {{ getOptionsLabel(semiLotOptions, bcpItem.lotCode) || bcpItem.lotCode || '请选择' }}
+              </text>
+              <wd-icon
+                v-if="!isFormReadonly && bcpItem.lotCode"
+                name="close-circle"
+                color="var(--wot-color-gray-5, #c0c4cc)"
+                @click.stop="clearSemiLot(Number(bIndex))"
+              />
             </view>
           </view>
           <wd-icon
             v-if="!isFormReadonly && bcpArray.length > 1"
             name="minus-circle"
-            color="var(--wot-error-main)"
+            color="var(--wot-danger-main)"
             @click="removeBcpGroup(Number(bIndex))"
           />
         </view>
@@ -1254,7 +1272,7 @@ onUnload(() => {
               <wd-icon
                 v-if="!isFormReadonly"
                 name="minus-circle"
-                color="var(--wot-error-main)"
+                color="var(--wot-danger-main)"
                 @click="removeJhlGroup(Number(bIndex), Number(gIndex))"
               />
             </view>
@@ -1276,7 +1294,7 @@ onUnload(() => {
                 <template #value="{ index: rIndex }">
                   <wd-icon
                     name="minus-circle"
-                    color="var(--wot-error-main)"
+                    color="var(--wot-danger-main)"
                     @click="removeJhlGroupDataRow(Number(bIndex), Number(gIndex), Number(rIndex))"
                   />
                 </template>
@@ -1492,8 +1510,20 @@ onUnload(() => {
 
 .jhl-bcp-picker {
   flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  min-width: 0;
   color: var(--wot-text-primary, #2f3a52);
   font-size: 24rpx;
+}
+
+.jhl-bcp-picker-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .first-extra-section {

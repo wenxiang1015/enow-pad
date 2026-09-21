@@ -17,6 +17,8 @@ export interface MesLotDayLine {
   bcpArray?: string
   /** JSON 数组：MesLotDayLineInspectionItem[] */
   inspectionArray?: string
+  /** 裸品取样数据 JSON 数组 */
+  lpArray?: string
   createBy?: string
   createTime?: string
   wgNums?: number

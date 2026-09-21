@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ApiResult } from '@/types/common/apiResult'
-import type { MesLot } from '@/types/production/mesLot'
+import type { MesLotDayLine } from '@/types/production/mesLotDayLine'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
 import { getCurrentInstance } from 'vue'
 import { useGlobalToast } from '@/composables/useGlobalToast'
@@ -15,7 +15,8 @@ definePage({
 
 const toast = useGlobalToast()
 const btnLoading = ref(false)
-const mesLot = reactive<MesLot>({})
+const dayLineId = ref<number>()
+const dayLine = reactive<MesLotDayLine>({})
 const bomArray = reactive<any[]>([])
 const lpArray = reactive<any[]>([])
 
@@ -50,8 +51,8 @@ const buildLpArray = async (lotNo: string) => {
   const upList: any[] = await http.get('/mes/allMaterialUpGroup', { baselotno: lotNo })
   lpArray.length = 0
 
-  if (bomArray.length === 0 && mesLot.productNo) {
-    const bomRes: ApiResult<any[]> = await http.get(`/e10/getBomByErpCode/${mesLot.productNo}`)
+  if (bomArray.length === 0 && dayLine.productNo) {
+    const bomRes: ApiResult<any[]> = await http.get(`/e10/getBomByErpCode/${dayLine.productNo}`)
     if (bomRes.code === 200 && bomRes.data) {
       bomArray.length = 0
       bomArray.push(...bomRes.data)
@@ -101,9 +102,9 @@ const buildLpArray = async (lotNo: string) => {
     })
   }
 
-  if (mesLot.lpArray) {
+  if (dayLine.lpArray) {
     try {
-      mergeLpArrayFromSaved(JSON.parse(mesLot.lpArray))
+      mergeLpArrayFromSaved(JSON.parse(dayLine.lpArray))
     }
     catch (err) {
       console.error('[MES Lot] lpArray 解析失败', err)
@@ -111,27 +112,28 @@ const buildLpArray = async (lotNo: string) => {
   }
 }
 
-const init = async (obj: { id?: string | number, lotNo?: string }) => {
-  const id = obj?.id
-  const lotNo = String(obj?.lotNo ?? '').trim()
+const init = async (id: number) => {
   if (!id) {
-    toast.error('缺少生产批信息')
-    return
-  }
-  if (!lotNo) {
-    toast.error('缺少生产批号')
+    toast.error('缺少排班信息')
     return
   }
 
+  dayLineId.value = id
   btnLoading.value = true
   try {
-    const res: ApiResult<MesLot> = await http.get(`/production/mesLot/${id}`)
+    const res: ApiResult<MesLotDayLine> = await http.get(`/production/mesLotDayLine/${id}`)
     if (res.code !== 200 || !res.data) {
-      toast.error(res.msg || '获取生产批失败')
+      toast.error(res.msg || '获取排班信息失败')
       return
     }
 
-    Object.assign(mesLot, res.data)
+    Object.assign(dayLine, res.data)
+    const lotNo = String(dayLine.lotNo ?? '').trim()
+    if (!lotNo) {
+      toast.error('缺少生产批号')
+      return
+    }
+
     bomArray.length = 0
     await buildLpArray(lotNo)
   }
@@ -141,8 +143,8 @@ const init = async (obj: { id?: string | number, lotNo?: string }) => {
 }
 
 const submit = async () => {
-  if (!mesLot.id) {
-    toast.error('缺少生产批信息')
+  if (!dayLineId.value) {
+    toast.error('缺少排班信息')
     return
   }
   if (!lpArray.length) {
@@ -153,17 +155,16 @@ const submit = async () => {
   btnLoading.value = true
   try {
     const lpJson = JSON.stringify(lpArray)
-    const res: ApiResult<MesLot> = await http.put('/production/mesLot', {
-      id: mesLot.id,
+    const res: ApiResult<unknown> = await http.put('/production/mesLotDayLine', {
+      id: dayLineId.value,
       lpArray: lpJson,
     })
     if (res.code === 200) {
-      mesLot.lpArray = lpJson
+      dayLine.lpArray = lpJson
       toast.success({
         msg: '提交成功',
         closed() {
           uni.navigateBack({ delta: 1 })
-          uni.$emit('refreshMesLot')
         },
       })
     }

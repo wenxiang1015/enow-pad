@@ -24,6 +24,7 @@ import {
   columnHasValueXrx,
   fillTmColumnOk,
   fillXrxColumnOk,
+  findNextUnoperatedColIndex,
   getColumnRecordMeta,
   syncColumnMeta,
 } from '@/utils/qc/materialTestingRecord'
@@ -364,8 +365,11 @@ const initSelectedCol = () => {
     selectedColIndex.value = null
     return
   }
-  if (selectedColIndex.value === null || selectedColIndex.value >= colArray.length)
-    selectedColIndex.value = 0
+  const hasValueAtCol = (colIndex: number) =>
+    isXrx.value
+      ? columnHasValueXrx(dataArray, colIndex)
+      : columnHasValueTm(tmDataArray, colIndex)
+  selectedColIndex.value = findNextUnoperatedColIndex(colArray, hasValueAtCol)
 }
 
 const loadDetail = async (id: number) => {

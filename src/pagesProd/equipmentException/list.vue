@@ -88,6 +88,17 @@ const navigateToSave = (row?: EquipmentExceptionRecord) => {
   })
 }
 
+const navigateToEvaluate = (row: EquipmentExceptionRecord) => {
+  if (!row?.id)
+    return
+  uni.navigateTo({
+    url: `/pagesProd/equipmentException/evaluate?id=${row.id}`,
+    success: (res) => {
+      res.eventChannel.emit('init', row.id)
+    },
+  })
+}
+
 const handleDelete = async (row: EquipmentExceptionRecord) => {
   if (!row.id)
     return
@@ -177,17 +188,15 @@ onUnload(() => {
         {{ formatDateTime(row.normalTime) }}
       </template>
     </wd-table-column>
-    <wd-table-column prop="maintainerName" label="机修" align="center" :width="120">
-      <template #value="{ row }">
-        {{ row.maintainerName || row.maintainer || '-' }}
-      </template>
-    </wd-table-column>
     <wd-table-column prop="evaluation" label="评价" align="center" :width="100" />
     <wd-table-column prop="remark" label="评语" align="left" :width="180" />
-    <wd-table-column prop="id" label="操作" align="center" :width="160">
+    <wd-table-column prop="id" label="操作" align="center" :width="240">
       <template #value="{ row }">
         <wd-button size="small" @click="navigateToSave(row)">
           修改
+        </wd-button>
+        <wd-button size="small" @click="navigateToEvaluate(row)">
+          评价
         </wd-button>
         <wd-button size="small" custom-class="delete-btn" @click="handleDelete(row)">
           删除

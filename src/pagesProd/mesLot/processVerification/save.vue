@@ -146,11 +146,18 @@ const batchText = computed(() => {
 
 const isFilled = (value: unknown) => value !== '' && value !== null && value !== undefined
 
+const getLotIdForSave = (value: unknown): number | null => {
+  const id = Number(value)
+  return Number.isFinite(id) && id > 0 ? id : null
+}
+
+const isValidLotId = (value: unknown) => getLotIdForSave(value) != null
+
 const schema: FormSchema = zodAdapter(
   z.object({
     equipmentNo: z.string().min(1, '请选择生产线'),
     lotNo: z.string().min(1, '请选择生产批'),
-    lotId: z.union([z.string(), z.number()]).refine(isFilled, '请选择批号'),
+    lotId: z.union([z.string(), z.number()]).refine(isValidLotId, '请选择批号'),
     attributionDate: z.union([z.string(), z.number()]).refine(isFilled, '请选择报工日期'),
     shift: z.union([z.string(), z.number()]).refine(isFilled, '请选择班次'),
   }) as Parameters<typeof zodAdapter>[0],
@@ -167,11 +174,12 @@ const buildOptions = (values: string[]) => {
 }
 
 const buildLotOptionText = (row: ScRow) => {
+  const lotNo = String(row.lotNo ?? '').trim()
   const productName = String(row.productName ?? '').trim()
   const productNo = String(row.productNo ?? '').trim()
   if (productName || productNo)
-    return `${productName || '-'}/${productNo || '-'}`
-  return String(row.lotNo ?? '')
+    return `${lotNo} (${productName || '-'}/${productNo || '-'})`
+  return lotNo
 }
 
 const equipmentOptions = computed(() => {
@@ -270,33 +278,32 @@ const validateBcpArray = (): boolean => {
   if (!bcpArray.length)
     return true
 
-  const fieldLabels: Record<string, string> = {
-    md003: '半成品',
-    mb002: '品名',
-    md001: '裸品',
-    upperLimit: '上限',
-    lowerLimit: '下限',
-    unit: '单位',
-    gravity: '比重',
-  }
-  const numericFields = new Set(['upperLimit', 'lowerLimit', 'gravity'])
-
-  if (bcpArray.length === 1) {
-    for (const row of bcpArray) {
-      const md003 = String(row.md003 ?? '').trim()
-      for (const [field, label] of Object.entries(fieldLabels)) {
-        const txt = String((row as Record<string, unknown>)[field] ?? '').trim()
-        if (!txt) {
-          toast.error(md003 ? `请完善半成品(${md003})的${label}` : `请完善半成品灌装量的${label}`)
-          return false
-        }
-        if (numericFields.has(field) && !Number.isFinite(Number(txt))) {
-          toast.error(md003 ? `半成品(${md003})的${label}格式不正确` : `半成品灌装量的${label}格式不正确`)
-          return false
-        }
-      }
-    }
-  }
+  // if (bcpArray.length === 1) {
+  //   const fieldLabels: Record<string, string> = {
+  //     md003: '半成品',
+  //     mb002: '品名',
+  //     md001: '裸品',
+  //     upperLimit: '上限',
+  //     lowerLimit: '下限',
+  //     unit: '单位',
+  //     gravity: '比重',
+  //   }
+  //   const numericFields = new Set(['upperLimit', 'lowerLimit', 'gravity'])
+  //   for (const row of bcpArray) {
+  //     const md003 = String(row.md003 ?? '').trim()
+  //     for (const [field, label] of Object.entries(fieldLabels)) {
+  //       const txt = String((row as Record<string, unknown>)[field] ?? '').trim()
+  //       if (!txt) {
+  //         toast.error(md003 ? `请完善半成品(${md003})的${label}` : `请完善半成品灌装量的${label}`)
+  //         return false
+  //       }
+  //       if (numericFields.has(field) && !Number.isFinite(Number(txt))) {
+  //         toast.error(md003 ? `半成品(${md003})的${label}格式不正确` : `半成品灌装量的${label}格式不正确`)
+  //         return false
+  //       }
+  //     }
+  //   }
+  // }
 
   return true
 }
@@ -524,7 +531,10 @@ const init = async (id: number) => {
       lotNo: res.data.lotNo || '',
       itemCode: res.data.itemCode || '',
       itemName: res.data.itemName || '',
-      lotId: res.data.lotId != null ? String(res.data.lotId) : '',
+      lotId: (() => {
+        const id = getLotIdForSave(res.data.lotId)
+        return id != null ? String(id) : ''
+      })(),
       batchNumber: res.data.batchNumber || '',
       attributionDate: res.data.attributionDate || '',
       shift: String(res.data.shift ?? 0),
@@ -560,6 +570,11 @@ const submit = async () => {
     return
 
   handleBatchChange()
+  const lotIdForSave = getLotIdForSave(form.lotId)
+  if (lotIdForSave == null) {
+    toast.error('请选择批号')
+    return
+  }
   const nickName = String(authStore.user?.nickName ?? '').trim()
   if (!nickName) {
     toast.error('用户信息异常，请重新登录')
@@ -573,7 +588,7 @@ const submit = async () => {
 
     const payload: ProductionProcessVerification = {
       ...form,
-      lotId: Number(form.lotId),
+      lotId: lotIdForSave,
       shift: Number(form.shift),
       attributionDate: attributionDateText.value,
       standardNums: parseOptionalNumber(form.standardNums),
@@ -694,7 +709,7 @@ onUnload(() => {
       prop="lotNo"
       required
       is-link
-      :value="getOptionsLabel(lotOptions, form.lotNo) || form.lotNo"
+      :value="form.lotNo"
       @click="showLotPicker = true"
     />
     <wd-form-item title="品号">

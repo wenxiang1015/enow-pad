@@ -104,19 +104,36 @@ export interface StabilityScanPayload {
   id: number
 }
 
-/** 解析稳定性扫码内容，二维码为 {"id":xxx} */
+/** 解析稳定性扫码内容：{"id":xxx} 或纯数字 id */
 export const parseStabilityScanPayload = (input?: string | null): StabilityScanPayload | null => {
   if (!input)
     return null
-  try {
-    const parsed = JSON.parse(String(input).trim()) as { id?: number | string }
-    const id = Number(parsed.id)
-    if (Number.isFinite(id) && id > 0)
+  const trimmed = String(input).trim()
+  if (!trimmed)
+    return null
+
+  const toPayload = (id: number): StabilityScanPayload | null => {
+    if (Number.isFinite(id) && Number.isInteger(id) && id > 0)
       return { id }
-  }
-  catch {
     return null
   }
+
+  try {
+    const parsed = JSON.parse(trimmed) as unknown
+    if (typeof parsed === 'number')
+      return toPayload(parsed)
+    if (parsed && typeof parsed === 'object') {
+      const id = Number((parsed as { id?: number | string }).id)
+      return toPayload(id)
+    }
+  }
+  catch {
+    // 非 JSON
+  }
+
+  if (/^\d+$/.test(trimmed))
+    return toPayload(Number(trimmed))
+
   return null
 }
 

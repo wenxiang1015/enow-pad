@@ -23,6 +23,5 @@ export interface MesLot {
   opNo?: string
   scheduleCode?: string
   bcpArray?: string
-  lpArray?: string
   wlJson?: string
 }

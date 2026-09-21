@@ -33,6 +33,7 @@ const showSearch = ref(false)
 const showStatusPicker = ref(false)
 const showResourceTypePicker = ref(false)
 const showSearchDatePicker = ref(false)
+const showSearchEqualDatePicker = ref(false)
 const btnLoading = ref(false)
 const total = ref(0)
 const isTodoMode = ref(false)
@@ -48,6 +49,7 @@ const queryParams = reactive({
   resourceType: '',
   status: '',
   searchDate: '' as string | number,
+  searchEqualDate: '' as string | number,
   orderByColumn: '' as string,
   isAsc: '' as string,
 })
@@ -69,6 +71,24 @@ const resourceTypeOptions: Options[] = [
 ]
 
 const searchDateText = computed(() => formatDateParam(queryParams.searchDate))
+const searchEqualDateText = computed(() => formatDateParam(queryParams.searchEqualDate))
+
+const getTodayPickerValue = () => new Date(new Date().toDateString()).getTime()
+
+const ensureDatePickerDefault = (field: 'searchDate' | 'searchEqualDate') => {
+  if (queryParams[field] === '' || queryParams[field] == null)
+    queryParams[field] = getTodayPickerValue()
+}
+
+const openSearchDatePicker = () => {
+  ensureDatePickerDefault('searchDate')
+  showSearchDatePicker.value = true
+}
+
+const openSearchEqualDatePicker = () => {
+  ensureDatePickerDefault('searchEqualDate')
+  showSearchEqualDatePicker.value = true
+}
 
 const resourceTypeLabel = (resourceType?: string) => {
   if (resourceType === '0')
@@ -192,6 +212,8 @@ const getList = async () => {
       params.status = queryParams.status
     if (searchDateText.value)
       params['params[searchDate]'] = searchDateText.value
+    if (searchEqualDateText.value)
+      params['params[searchEqualDate]'] = searchEqualDateText.value
     if (queryParams.orderByColumn && queryParams.isAsc) {
       params.orderByColumn = queryParams.orderByColumn
       params.isAsc = queryParams.isAsc
@@ -221,6 +243,7 @@ const resetQuery = async () => {
   queryParams.resourceType = ''
   queryParams.status = ''
   queryParams.searchDate = ''
+  queryParams.searchEqualDate = ''
   if (isTodoMode.value) {
     queryParams.stage = '0'
     queryParams.type = ''
@@ -283,6 +306,7 @@ onShow(() => {
   showStatusPicker.value = false
   showResourceTypePicker.value = false
   showSearchDatePicker.value = false
+  showSearchEqualDatePicker.value = false
 })
 
 onUnload(() => {
@@ -313,6 +337,11 @@ onPullDownRefresh(async () => {
     <wd-datetime-picker
       v-model="queryParams.searchDate"
       v-model:visible="showSearchDatePicker"
+      type="date"
+    />
+    <wd-datetime-picker
+      v-model="queryParams.searchEqualDate"
+      v-model:visible="showSearchEqualDatePicker"
       type="date"
     />
 
@@ -359,7 +388,13 @@ onPullDownRefresh(async () => {
         title="下次测试日期大于"
         is-link
         :value="searchDateText"
-        @click="showSearchDatePicker = true"
+        @click="openSearchDatePicker"
+      />
+      <wd-form-item
+        title="下次测试日期等于"
+        is-link
+        :value="searchEqualDateText"
+        @click="openSearchEqualDatePicker"
       />
       <view class="filter-actions">
         <wd-button size="small" @click="resetQuery">

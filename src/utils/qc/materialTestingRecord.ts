@@ -103,6 +103,33 @@ export const clearColumnMetaIfEmpty = (
   clearColumnMeta(colArray[colIndex])
 }
 
+/** 该时间列是否已有操作记录（含旧数据仅有单元格值的情况） */
+export const columnIsOperated = (
+  col: QcMaterialTestColItem | undefined,
+  colIndex: number,
+  hasValueAtCol: (colIndex: number) => boolean,
+): boolean => {
+  if (!col)
+    return false
+  if (col.recordUser || col.recordTime)
+    return true
+  return hasValueAtCol(colIndex)
+}
+
+/** 按列顺序找到第一个尚未操作的时间列；若全部已操作则回退到最后一列 */
+export const findNextUnoperatedColIndex = (
+  colArray: QcMaterialTestColItem[],
+  hasValueAtCol: (colIndex: number) => boolean,
+): number | null => {
+  if (!colArray.length)
+    return null
+  for (let i = 0; i < colArray.length; i++) {
+    if (!columnIsOperated(colArray[i], i, hasValueAtCol))
+      return i
+  }
+  return colArray.length - 1
+}
+
 const PASS_VALUE = '\u5408\u683C'
 
 export const fillXrxColumnOk = (

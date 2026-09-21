@@ -18,6 +18,31 @@ onLaunch(() => {
   box-sizing: border-box;
   background: var(--wot-filled-content);
 }
+
+/* 只读/禁用输入框保持与正文相近的对比度，避免表格内数值难以辨认 */
+page,
+.wot-theme-light,
+.wot-theme-light .wd-root-portal {
+  --wot-input-disabled-color: var(--wot-text-main);
+  --wot-textarea-disabled-color: var(--wot-text-main);
+}
+
+.wd-table {
+  .wd-input {
+    --wot-input-bg: transparent;
+    padding: 0;
+    background: transparent;
+
+    .wd-input__inner {
+      color: var(--wot-text-main);
+      text-align: center;
+    }
+  }
+
+  .wd-input.is-disabled .wd-input__inner {
+    color: var(--wot-text-main);
+  }
+}
 // .wot-theme-dark.page-wraper {
 //   background: #222;
 // }

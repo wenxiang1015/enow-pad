@@ -99,6 +99,25 @@ const formatShift = (value?: number | string) => {
   return '-'
 }
 
+const copyRowBasicInfo = async (row: ProductionProcessVerification) => {
+  const text = [
+    `生产线：${row.equipmentNo || '-'}`,
+    `生产批：${row.lotNo || '-'}`,
+    `批号：${row.batchNumber || '-'}`,
+    `品号：${row.itemCode || '-'}`,
+    `品名：${row.itemName || '-'}`,
+    `报工日期：${formatDate(row.attributionDate)}`,
+    `班次：${formatShift(row.shift)}`,
+  ].join('\n')
+  try {
+    await uni.setClipboardData({ data: text })
+    toast.success('已复制')
+  }
+  catch {
+    toast.error('复制失败')
+  }
+}
+
 const formatBcpArrayText = (value?: string) => {
   if (!value)
     return ''
@@ -180,14 +199,15 @@ const navigateToMaterial = async (item: ProductionProcessVerification) => {
 }
 
 const navigateToSample = async (item: ProductionProcessVerification) => {
-  const mesLot = await requireMesLot(item)
-  if (!mesLot)
+  const dayLineId = item.mesLotDayLineId
+  if (!dayLineId) {
+    toast.error('未找到排班信息')
     return
-  const lotNo = String(item.lotNo ?? mesLot.lotNo ?? '').trim()
+  }
   uni.navigateTo({
     url: '/pagesProd/mesLot/sample',
     success: (res) => {
-      res.eventChannel.emit('init', { id: mesLot.id, lotNo })
+      res.eventChannel.emit('init', dayLineId)
     },
   })
 }
@@ -515,7 +535,13 @@ onPullDownRefresh(handleRefresh)
   </wd-form>
 
   <wd-table :data="dataArray">
-    <wd-table-column prop="equipmentNo" label="生产线" fixed align="center" :width="80" />
+    <wd-table-column prop="equipmentNo" label="生产线" fixed align="center" :width="80">
+      <template #value="{ row }">
+        <text class="copyable-cell" @click.stop="copyRowBasicInfo(row)">
+          {{ row.equipmentNo || '-' }}
+        </text>
+      </template>
+    </wd-table-column>
     <wd-table-column prop="lotNo" label="生产批" fixed align="center" :width="150" />
     <wd-table-column prop="batchNumber" label="批号" fixed align="center" :width="120" />
     <wd-table-column prop="itemCode" label="品号" fixed align="center" :width="80" />
@@ -799,5 +825,9 @@ onPullDownRefresh(handleRefresh)
   line-height: 1.6;
   font-size: 24rpx;
   word-break: break-all;
+}
+
+.copyable-cell {
+  color: var(--wot-theme-color, #4d80f0);
 }
 </style>

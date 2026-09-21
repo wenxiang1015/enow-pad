@@ -136,6 +136,14 @@
           }
         },
         {
+          "path": "equipmentException/evaluate",
+          "type": "page",
+          "name": "equipmentExceptionEvaluate",
+          "style": {
+            "navigationBarTitleText": "异常评价"
+          }
+        },
+        {
           "path": "equipmentException/index",
           "type": "page",
           "name": "equipmentExceptionIndex",

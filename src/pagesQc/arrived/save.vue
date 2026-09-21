@@ -162,14 +162,13 @@ const getArrivalList = async () => {
     itemCode: form.itemCode,
     lotCode: form.lotCode,
   }
-  const array = await http.get('/e10/allArrival', params) as E10ArrivalItem[]
-  console.log('array', array)
+  const array = await http.post('/e10/allArrival', params) as E10ArrivalItem[]
   dataArray.length = 0
   if (Array.isArray(array)) {
     dataArray.push(...array)
   }
   if (dataArray.length === 0 && form.mb005 === '104') {
-    const bcArray = await http.get('/e10/allArrivalBySapBc', params) as E10ArrivalItem[]
+    const bcArray = await http.post('/e10/allArrivalBySapBc', params) as E10ArrivalItem[]
     if (Array.isArray(bcArray) && bcArray.length) {
       dataArray.push(...bcArray)
     }
@@ -225,7 +224,7 @@ const searchItemLot = async () => {
   if (!form.itemCode || !form.lotCode) {
     return
   }
-  const res = await http.get('/e10/getItemLot', {
+  const res = await http.post('/e10/getItemLot', {
     itemCode: form.itemCode,
     lotCode: form.lotCode,
   }) as ApiResult<any>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ApiResult } from '@/types/common/apiResult'
 import type { Options } from '@/types/common/options'
-import type { SysHrUser } from '@/types/hr/sysHrUser'
+import type { SimpleFileItem } from '@/types/common/simpleFileItem'
 import type { EquipmentExceptionRecord } from '@/types/production/equipmentExceptionRecord'
 import type { ProductionProcessVerification } from '@/types/production/processVerification'
 import type { ProductionEquipment } from '@/types/production/productionEquipment'
@@ -23,27 +23,18 @@ definePage({
 })
 
 const SAVE_CONTEXT_KEY = 'equipmentExceptionSaveContext'
-/** 机修部门ID */
-const MAINTAINER_DEPT_ID = 627
 
 const toast = useGlobalToast()
 const loading = useGlobalLoading()
 const authStore = useAuthStore()
 const btnLoading = ref(false)
 const showAbnormalTimePicker = ref(false)
-const showNormalTimePicker = ref(false)
 const showEquipmentPicker = ref(false)
-const showMaintainerPicker = ref(false)
-const showEvaluationPicker = ref(false)
+const showTypePicker = ref(false)
 const equipmentOptions = ref<Options[]>([])
-const maintainerOptions = ref<Options[]>([])
-/** 评价选项，value/label 均为中文入库 */
-const evaluationOptions: Options[] = [
-  { value: '优秀', label: '优秀' },
-  { value: '良好', label: '良好' },
-  { value: '一般', label: '一般' },
-  { value: '较差', label: '较差' },
-]
+/** 异常类型：字典 equipment_exception_type */
+const DICT_EQUIPMENT_EXCEPTION_TYPE = 'equipment_exception_type'
+const typeOptions = ref<Options[]>([])
 const processContext = reactive<ProductionProcessVerification>({})
 
 const form = reactive<EquipmentExceptionRecord>({
@@ -56,13 +47,12 @@ const form = reactive<EquipmentExceptionRecord>({
   batchNumber: '',
   lotId: undefined,
   verificationId: undefined,
+  type: '',
+  personNums: undefined,
+  imgs: '',
   abnormalTime: '',
   abnormalReason: '',
   submitter: '',
-  normalTime: '',
-  maintainer: undefined,
-  evaluation: '',
-  remark: '',
 })
 
 const contextDisplay = computed(() => ({
@@ -82,28 +72,74 @@ const equipmentPickerValue = computed({
 
 const equipmentText = computed(() => getOptionsLabel(equipmentOptions.value, form.equipmentNo ?? '') || form.equipmentNo || '')
 
-const maintainerPickerValue = computed({
-  get: () => (form.maintainer != null ? String(form.maintainer) : ''),
+const typePickerValue = computed({
+  get: () => form.type ?? '',
   set: (value: string | number) => {
-    form.maintainer = value !== '' && value != null ? Number(value) : undefined
+    form.type = String(value ?? '')
   },
 })
 
-const maintainerText = computed(() =>
-  getOptionsLabel(maintainerOptions.value, form.maintainer != null ? String(form.maintainer) : '')
-  || (form.maintainer != null ? String(form.maintainer) : ''),
+const typeText = computed(() =>
+  getOptionsLabel(typeOptions.value, form.type ?? '') || form.type || '',
 )
 
-const evaluationPickerValue = computed({
-  get: () => form.evaluation ?? '',
-  set: (value: string | number) => {
-    form.evaluation = String(value ?? '')
+const isOssUrl = (value?: string) => {
+  if (!value || typeof value !== 'string')
+    return false
+  const url = value.trim()
+  if (!url || /^(?:blob:|file:|data:)/i.test(url))
+    return false
+  return /^https?:\/\//i.test(url)
+}
+
+const parseImageUrls = (value?: unknown): SimpleFileItem[] => {
+  if (!value)
+    return []
+  if (Array.isArray(value)) {
+    return value
+      .map((item, index) => {
+        if (typeof item === 'string')
+          return { name: `image-${index + 1}`, url: item.trim() }
+        return {
+          name: item?.name || `image-${index + 1}`,
+          url: String(item?.url || '').trim(),
+        }
+      })
+      .filter(item => isOssUrl(item.url))
+  }
+  if (typeof value === 'string') {
+    const text = value.trim()
+    if (!text)
+      return []
+    if (text.startsWith('[')) {
+      try {
+        return parseImageUrls(JSON.parse(text))
+      }
+      catch {
+        // fall through to comma split
+      }
+    }
+    return text
+      .split(',')
+      .map(item => item.trim())
+      .filter(isOssUrl)
+      .map((url, index) => ({
+        name: `image-${index + 1}`,
+        url,
+      }))
+  }
+  return []
+}
+
+const toImgsString = (value?: unknown): string =>
+  parseImageUrls(value).map(item => item.url).join(',')
+
+const imgsList = computed({
+  get: () => parseImageUrls(form.imgs),
+  set: (val: SimpleFileItem[]) => {
+    form.imgs = toImgsString(val)
   },
 })
-
-const evaluationText = computed(() =>
-  getOptionsLabel(evaluationOptions, form.evaluation ?? '') || form.evaluation || '',
-)
 
 const formatDateTimeDisplay = (value?: string | number) => {
   if (!value)
@@ -119,15 +155,7 @@ const abnormalTimePickerValue = computed({
   },
 })
 
-const normalTimePickerValue = computed({
-  get: (): string | number => form.normalTime ?? '',
-  set: (value: string | number | (string | number)[]) => {
-    form.normalTime = Array.isArray(value) ? value[0] : value
-  },
-})
-
 const abnormalTimeText = computed(() => formatDateTimeDisplay(form.abnormalTime))
-const normalTimeText = computed(() => formatDateTimeDisplay(form.normalTime))
 
 function unwrapList<T>(res: T[] | ApiResult<T[]>): T[] {
   return Array.isArray(res) ? res : res.data ?? []
@@ -210,39 +238,60 @@ const loadEquipmentOptions = async () => {
   }
 }
 
+const loadTypeOptions = async () => {
+  try {
+    await ensureDictData()
+    typeOptions.value = getDictOptions(DICT_EQUIPMENT_EXCEPTION_TYPE).map(item => ({
+      value: String(item.dictValue ?? ''),
+      label: String(item.dictLabel ?? ''),
+    }))
+  }
+  catch (err) {
+    console.error('[equipmentException save] load type dict failed', err)
+    toast.error('加载异常类型失败')
+  }
+}
+
 const openEquipmentPicker = async () => {
   await loadEquipmentOptions()
   showEquipmentPicker.value = true
 }
 
-const openNormalTimePicker = () => {
-  if (!form.normalTime)
-    form.normalTime = Date.now()
-  showNormalTimePicker.value = true
+const matchEquipmentByScanCode = (scanCode: string) => {
+  const code = scanCode.replace(/\s+/g, '')
+  if (!code)
+    return undefined
+  return equipmentOptions.value.find((opt) => {
+    const value = String(opt.value ?? '').trim()
+    const label = String(opt.label ?? '')
+    return value === code || label.includes(`(${code})`)
+  })
 }
 
-const loadMaintainerOptions = async () => {
+const scanSelectEquipment = async () => {
   try {
-    const params: Record<string, unknown> = {}
-    if (MAINTAINER_DEPT_ID)
-      params.deptId = MAINTAINER_DEPT_ID
-
-    const res = await http.get<SysHrUser[] | ApiResult<SysHrUser[]>>(
-      '/hr/user/allIncumbency',
-      params,
-      { skipLoading: true },
-    )
-    const list = Array.isArray(res) ? res : res.data ?? []
-    maintainerOptions.value = list
-      .filter(item => item.userId)
-      .map(item => ({
-        value: String(item.userId),
-        label: item.nickName || item.userName || String(item.userId),
-      }))
+    await loadEquipmentOptions()
+    const res = await uni.scanCode({
+      scanType: ['qrCode', 'barCode'],
+    })
+    const rawCode = String(res?.result || '').trim()
+    if (!rawCode) {
+      toast.error('未识别到设备编号')
+      return
+    }
+    const matched = matchEquipmentByScanCode(rawCode)
+    if (!matched) {
+      toast.error('未找到对应设备')
+      return
+    }
+    form.equipmentNo = String(matched.value)
+    toast.success(`已选中设备：${matched.label || matched.value}`)
   }
-  catch (err) {
-    console.error('[equipmentException save] load maintainer failed', err)
-    toast.error('加载机修人员失败')
+  catch (error: unknown) {
+    const errMsg = (error as { errMsg?: string })?.errMsg || ''
+    if (errMsg.includes('cancel'))
+      return
+    toast.error('扫码失败，请重试')
   }
 }
 
@@ -263,11 +312,10 @@ const init = async (id: number) => {
       form.id = data.id
       form.abnormalReason = data.abnormalReason || ''
       form.submitter = data.submitter || ''
-      form.maintainer = data.maintainer
-      form.evaluation = data.evaluation || ''
-      form.remark = data.remark || ''
+      form.type = data.type || ''
+      form.personNums = data.personNums
+      form.imgs = toImgsString(data.imgs || '')
       form.abnormalTime = toDatePickerValue(data.abnormalTime)
-      form.normalTime = toDatePickerValue(data.normalTime)
       applyRecordContext(data)
     }
   }
@@ -291,7 +339,7 @@ const loadVerificationById = async (id: number) => {
 }
 
 const bootstrapPage = async (options?: Record<string, unknown>) => {
-  await loadMaintainerOptions()
+  await loadTypeOptions()
 
   const recordId = resolvePageQueryId(options)
   if (recordId) {
@@ -319,6 +367,14 @@ const submit = async () => {
     toast.error('请选择生产设备')
     return
   }
+  if (!form.type?.trim()) {
+    toast.error('请选择异常类型')
+    return
+  }
+  if (form.personNums == null || Number.isNaN(Number(form.personNums))) {
+    toast.error('请填写涉及人数')
+    return
+  }
   if (!form.abnormalReason?.trim()) {
     toast.error('请填写异常描述')
     return
@@ -340,13 +396,12 @@ const submit = async () => {
       equipmentNo: form.equipmentNo.trim(),
       lotId: form.lotId,
       verificationId: form.verificationId,
+      type: form.type.trim(),
+      personNums: Number(form.personNums),
+      imgs: toImgsString(form.imgs),
       abnormalTime: formatDateTimeParam(form.abnormalTime),
       abnormalReason: form.abnormalReason.trim(),
       submitter: form.submitter || nickName,
-      normalTime: formatDateTimeParam(form.normalTime),
-      maintainer: form.maintainer,
-      evaluation: form.evaluation || undefined,
-      remark: form.remark,
     }
     const res: ApiResult<unknown> = form.id
       ? await http.put('/sc/equipmentExceptionRecord/update', payload)
@@ -396,11 +451,6 @@ onUnload(() => {
     v-model:visible="showAbnormalTimePicker"
     type="datetime"
   />
-  <wd-datetime-picker
-    v-model="normalTimePickerValue"
-    v-model:visible="showNormalTimePicker"
-    type="datetime"
-  />
   <wd-select-picker
     v-model="equipmentPickerValue"
     v-model:visible="showEquipmentPicker"
@@ -410,18 +460,10 @@ onUnload(() => {
     :columns="equipmentOptions"
   />
   <wd-select-picker
-    v-model="maintainerPickerValue"
-    v-model:visible="showMaintainerPicker"
+    v-model="typePickerValue"
+    v-model:visible="showTypePicker"
     type="radio"
-    filterable
-    filter-placeholder="搜索机修人员"
-    :columns="maintainerOptions"
-  />
-  <wd-select-picker
-    v-model="evaluationPickerValue"
-    v-model:visible="showEvaluationPicker"
-    type="radio"
-    :columns="evaluationOptions"
+    :columns="typeOptions"
   />
 
   <wd-form :model="form" :title-width="110">
@@ -440,13 +482,38 @@ onUnload(() => {
     <wd-form-item title="批号">
       {{ contextDisplay.batchNumber }}
     </wd-form-item>
+    <wd-form-item title="生产设备" prop="equipmentNo">
+      <view class="equipment-field">
+        <view class="equipment-field__main" @click="openEquipmentPicker">
+          <text :class="{ 'equipment-field__placeholder': !equipmentText }">
+            {{ equipmentText || '请选择' }}
+          </text>
+          <wd-icon name="arrow-right" />
+        </view>
+        <wd-icon
+          name="scan"
+          color="var(--wot-theme-color)"
+          @click.stop="scanSelectEquipment"
+        />
+      </view>
+    </wd-form-item>
     <wd-form-item
-      title="生产设备"
-      prop="equipmentNo"
+      title="异常类型"
+      prop="type"
       is-link
-      :value="equipmentText"
-      @click="openEquipmentPicker"
+      :value="typeText"
+      @click="showTypePicker = true"
     />
+    <wd-form-item title="异常描述" prop="abnormalReason">
+      <wd-textarea v-model="form.abnormalReason" placeholder="请输入异常描述" />
+    </wd-form-item>
+    <wd-form-item title="涉及人数" prop="personNums">
+      <wd-input
+        v-model="form.personNums"
+        type="number"
+        placeholder="请输入涉及人数"
+      />
+    </wd-form-item>
     <wd-form-item
       title="提报时间"
       prop="abnormalTime"
@@ -454,35 +521,12 @@ onUnload(() => {
       :value="abnormalTimeText"
       @click="showAbnormalTimePicker = true"
     />
-    <wd-form-item title="异常描述" prop="abnormalReason">
-      <wd-textarea v-model="form.abnormalReason" placeholder="请输入异常描述" />
+
+    <wd-form-item title="上报图片" prop="imgs">
+      <ImageUpload v-model="imgsList" />
     </wd-form-item>
     <wd-form-item v-if="form.submitter" title="提报人">
       {{ form.submitter }}
-    </wd-form-item>
-    <wd-form-item
-      title="设备正常时间"
-      prop="normalTime"
-      is-link
-      :value="normalTimeText"
-      @click="openNormalTimePicker"
-    />
-    <wd-form-item
-      title="机修"
-      prop="maintainer"
-      is-link
-      :value="maintainerText"
-      @click="showMaintainerPicker = true"
-    />
-    <wd-form-item
-      title="评价"
-      prop="evaluation"
-      is-link
-      :value="evaluationText"
-      @click="showEvaluationPicker = true"
-    />
-    <wd-form-item title="评语" prop="remark">
-      <wd-textarea v-model="form.remark" placeholder="请输入评语" />
     </wd-form-item>
   </wd-form>
 
@@ -497,5 +541,25 @@ onUnload(() => {
 .bottom-btn {
   margin-top: 40rpx;
   padding: 0 24rpx 40rpx;
+}
+
+.equipment-field {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  width: 100%;
+}
+
+.equipment-field__main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8rpx;
+  min-width: 0;
+}
+
+.equipment-field__placeholder {
+  color: var(--wot-text-secondary, #999);
 }
 </style>

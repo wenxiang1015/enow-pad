@@ -49,11 +49,11 @@ const mb005Options: Options[] = [
 const getList = async () => {
   btnLoading.value = true
   try {
-    const params = { ...queryParams }
-    if (!params.id) {
-      delete (params as { id?: string | number }).id
+    const body = { ...queryParams }
+    if (!body.id) {
+      delete (body as { id?: string | number }).id
     }
-    const listRes = await http.get('/qc/arrived/list', params) as TableData<QcArrived>
+    const listRes = await http.post('/qc/arrived/list', body) as TableData<QcArrived>
     dataArray.length = 0
     dataArray.push(...(listRes?.rows || []))
     total.value = listRes?.total || 0
