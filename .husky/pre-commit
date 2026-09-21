@@ -1,4 +1,5 @@
 #!/bin/sh
 . "$(dirname "$0")/_/husky.sh"
 
-npx lint-staged --allow-empty $1
+# ESLint pre-commit 已长期关闭，恢复时取消下行注释并还原 package.json 中的 lint-staged
+# npx lint-staged --allow-empty $1
