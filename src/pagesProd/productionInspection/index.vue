@@ -4,6 +4,7 @@ import type { TableData } from '@/types/common/tableData'
 import type { ProductionInspection } from '@/types/production/productionInspection'
 import { onLoad, onPullDownRefresh, onUnload } from '@dcloudio/uni-app'
 import { useGlobalToast } from '@/composables/useGlobalToast'
+import { useIsLandscape } from '@/composables/useIsLandscape'
 import { useAuthStore } from '@/store/authStore'
 import http from '@/utils/request'
 
@@ -16,6 +17,7 @@ definePage({
 })
 
 const toast = useGlobalToast()
+const { isLandscape } = useIsLandscape()
 const authStore = useAuthStore()
 const btnLoading = ref(false)
 const showSearch = ref(false)
@@ -185,26 +187,28 @@ onPullDownRefresh(handleRefresh)
     </wd-button>
   </view>
 
-  <wd-form v-if="showSearch" :model="queryParams" :title-width="110">
-    <wd-form-item title="生产线">
-      <wd-input v-model="queryParams.equipmentNo" placeholder="请输入生产线" />
-    </wd-form-item>
-    <wd-form-item title="生产批">
-      <wd-input v-model="queryParams.lotNo" placeholder="请输入生产批" />
-    </wd-form-item>
-    <wd-form-item title="批号">
-      <wd-input v-model="queryParams.batchNumber" placeholder="请输入批号" />
-    </wd-form-item>
-    <wd-form-item title="品号">
-      <wd-input v-model="queryParams.itemCode" placeholder="请输入品号" />
-    </wd-form-item>
-    <wd-form-item title="品名">
-      <wd-input v-model="queryParams.itemName" placeholder="请输入品名" />
-    </wd-form-item>
-    <wd-form-item title="巡检人">
-      <wd-input v-model="queryParams.createBy" placeholder="请输入巡检人" />
-    </wd-form-item>
-    <view class="search-actions">
+  <wd-form v-if="showSearch" class="search-form" :model="queryParams" :title-width="110">
+    <view class="search-form__grid" :class="{ 'is-landscape': isLandscape }">
+      <wd-form-item title="生产线">
+        <wd-input v-model="queryParams.equipmentNo" placeholder="请输入生产线" />
+      </wd-form-item>
+      <wd-form-item title="生产批">
+        <wd-input v-model="queryParams.lotNo" placeholder="请输入生产批" />
+      </wd-form-item>
+      <wd-form-item title="批号">
+        <wd-input v-model="queryParams.batchNumber" placeholder="请输入批号" />
+      </wd-form-item>
+      <wd-form-item title="品号">
+        <wd-input v-model="queryParams.itemCode" placeholder="请输入品号" />
+      </wd-form-item>
+      <wd-form-item title="品名">
+        <wd-input v-model="queryParams.itemName" placeholder="请输入品名" />
+      </wd-form-item>
+      <wd-form-item title="巡检人">
+        <wd-input v-model="queryParams.createBy" placeholder="请输入巡检人" />
+      </wd-form-item>
+    </view>
+    <view class="search-form__actions">
       <wd-button size="small" plain @click="resetQuery">
         重置
       </wd-button>
@@ -252,13 +256,6 @@ onPullDownRefresh(handleRefresh)
   justify-content: space-between;
   gap: 10rpx;
   margin-bottom: 20rpx;
-}
-
-.search-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10rpx;
-  padding: 0 24rpx 20rpx;
 }
 
 .remark-text {

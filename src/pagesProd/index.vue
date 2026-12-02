@@ -29,11 +29,26 @@ const kanbanEntryStyle = computed(() => {
 <template>
   <view class="box-border py-3">
     <view class="mx-3">
-      <view class="grid grid-cols-2 gap-3">
+      <view class="grid grid-cols-3 gap-3">
+        <view
+          v-if="hasPerms('production:dayLineUser:list')"
+          class="rounded-2 bg-white p-4 text-center shadow-sm dark:bg-[var(--wot-dark-background2)]"
+          @click="navTo('/pagesProd/dayLineUser/index')"
+        >
+          <view class="mx-auto mb-2 h-16 w-16 flex items-center justify-center rounded-full" :style="{ backgroundColor: `${currentThemeColor.primary}1A` }">
+            <text class="ali-icon ali-renyuanmingdan text-8" :style="{ color: currentThemeColor.primary }" />
+          </view>
+          <view class="mb-1 text-3.5 font-bold wot-text-text-main">
+            每日产线人员
+          </view>
+          <view class="text-2.5 wot-text-text-auxiliary">
+            维护每日产线人员名单
+          </view>
+        </view>
         <view
           v-if="hasPerms('sc:verification')"
           class="rounded-2 bg-white p-4 text-center shadow-sm dark:bg-[var(--wot-dark-background2)]"
-          @click="navTo('/pagesProd/mesLot/processVerification/index')"
+          @click="navTo('/pagesProd/mesLot/mesLotDayLine/index')"
         >
           <view class="mx-auto mb-2 h-16 w-16 flex items-center justify-center rounded-full" :style="{ backgroundColor: `${currentThemeColor.primary}1A` }">
             <text class="ali-icon ali-shengchanguocheng-shengchanzhihang-weixuan text-8" :style="{ color: currentThemeColor.primary }" />
@@ -42,7 +57,7 @@ const kanbanEntryStyle = computed(() => {
             生产过程
           </view>
           <view class="text-2.5 wot-text-text-auxiliary">
-            进入生产过程确认
+            进入生产过程
           </view>
         </view>
         <view
@@ -51,13 +66,28 @@ const kanbanEntryStyle = computed(() => {
           @click="navTo('/pagesProd/mesLot/index')"
         >
           <view class="mx-auto mb-2 h-16 w-16 flex items-center justify-center rounded-full" :style="{ backgroundColor: `${currentThemeColor.primary}1A` }">
-            <text class="ali-icon ali-shengchanguocheng-shengchanzhihang-weixuan text-8" :style="{ color: currentThemeColor.primary }" />
+            <text class="ali-icon ali-shengchanpici text-8" :style="{ color: currentThemeColor.primary }" />
           </view>
           <view class="mb-1 text-3.5 font-bold wot-text-text-main">
             MES生产批
           </view>
           <view class="text-2.5 wot-text-text-auxiliary">
             进入生产批次管理
+          </view>
+        </view>
+        <view
+          v-if="hasPerms('order:schedule:list')"
+          class="rounded-2 bg-white p-4 text-center shadow-sm dark:bg-[var(--wot-dark-background2)]"
+          @click="navTo('/pagesProd/mo/index')"
+        >
+          <view class="mx-auto mb-2 h-16 w-16 flex items-center justify-center rounded-full" :style="{ backgroundColor: `${currentThemeColor.primary}1A` }">
+            <text class="ali-icon ali-gongdan text-8" :style="{ color: currentThemeColor.primary }" />
+          </view>
+          <view class="mb-1 text-3.5 font-bold wot-text-text-main">
+            工单
+          </view>
+          <view class="text-2.5 wot-text-text-auxiliary">
+            查看生产工单列表
           </view>
         </view>
         <view
@@ -128,10 +158,25 @@ const kanbanEntryStyle = computed(() => {
             <text class="ali-icon ali-shebei-shebeiyichang text-8" :style="{ color: currentThemeColor.primary }" />
           </view>
           <view class="mb-1 text-3.5 font-bold wot-text-text-main">
-            设备异常记录
+            异常记录
           </view>
           <view class="text-2.5 wot-text-text-auxiliary">
-            查看全部设备异常记录
+            查看全部异常记录
+          </view>
+        </view>
+        <view
+          v-if="hasPerms('production:equipmentRepairRecord:list')"
+          class="rounded-2 bg-white p-4 text-center shadow-sm dark:bg-[var(--wot-dark-background2)]"
+          @click="navTo('/pagesProd/equipmentRepair/index')"
+        >
+          <view class="mx-auto mb-2 h-16 w-16 flex items-center justify-center rounded-full" :style="{ backgroundColor: `${currentThemeColor.primary}1A` }">
+            <text class="ali-icon ali-gongdan text-8" :style="{ color: currentThemeColor.primary }" />
+          </view>
+          <view class="mb-1 text-3.5 font-bold wot-text-text-main">
+            设备维修记录
+          </view>
+          <view class="text-2.5 wot-text-text-auxiliary">
+            扫码提报，完成后拍照登记
           </view>
         </view>
         <view
@@ -147,6 +192,20 @@ const kanbanEntryStyle = computed(() => {
           </view>
           <view class="text-2.5 wot-text-text-auxiliary">
             按月度查看设备使用排行
+          </view>
+        </view>
+        <view
+          class="rounded-2 bg-white p-4 text-center shadow-sm dark:bg-[var(--wot-dark-background2)]"
+          @click="navTo('/pagesHr/user/index')"
+        >
+          <view class="mx-auto mb-2 h-16 w-16 flex items-center justify-center rounded-full" :style="{ backgroundColor: `${currentThemeColor.primary}1A` }">
+            <text class="ali-icon ali-renyuanmingdan text-8" :style="{ color: currentThemeColor.primary }" />
+          </view>
+          <view class="mb-1 text-3.5 font-bold wot-text-text-main">
+            人员信息
+          </view>
+          <view class="text-2.5 wot-text-text-auxiliary">
+            查看在职员工并维护人脸照片
           </view>
         </view>
       </view>

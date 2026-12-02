@@ -3,9 +3,12 @@ import type { ThemeColorOption } from '@/composables/types/theme'
 import type { ApiResult } from '@/types/common/apiResult'
 import type { User } from '@/types/system/user'
 import dayjs from 'dayjs'
+import { getFaceStatus } from '@/api/face'
+import { useAppUpdate } from '@/composables/useAppUpdate'
 import { useAuthStore } from '@/store/authStore'
+import { getLocalAppVersion } from '@/utils/appUpdate'
 import http from '@/utils/request'
-import { clearDictData, getDictLabel } from '@/utils/tools'
+import { clearDictData, getDictLabel, navTo, previewImg } from '@/utils/tools'
 
 const DEFAULT_AVATAR = 'https://enow.oss-cn-beijing.aliyuncs.com/images/20240521/1716270633460.png'
 const SEX_FALLBACK: Record<string, string> = {
@@ -15,6 +18,8 @@ const SEX_FALLBACK: Record<string, string> = {
 }
 
 const authStore = useAuthStore()
+const { checkUpdate } = useAppUpdate()
+const appVersionText = ref('-')
 const {
   theme,
   toggleTheme,
@@ -79,6 +84,16 @@ const joinTimeText = computed(() => {
   return parsed.isValid() ? parsed.format('YYYY-MM-DD') : String(value).slice(0, 10)
 })
 
+const faceEnrolled = ref(false)
+const faceCount = ref(0)
+const faceStatusText = computed(() => {
+  if (!faceEnrolled.value)
+    return '未录入'
+  return faceCount.value > 0 ? `已录入 ${faceCount.value} 张` : '已录入'
+})
+const signatureUrl = computed(() => String(userInfo.value.signature || '').trim())
+const signatureStatusText = computed(() => signatureUrl.value ? '已签署' : '未签署')
+
 function handleThemeColorSelect(option: ThemeColorOption) {
   selectThemeColor(option)
 }
@@ -92,6 +107,37 @@ async function loadUserInfo() {
   catch {
     // 保留登录时已写入的用户信息
   }
+}
+
+async function loadFaceStatus() {
+  try {
+    const res = await getFaceStatus()
+    if (res?.code === 200 && res.data) {
+      faceEnrolled.value = !!res.data.enrolled
+      faceCount.value = res.data.count || 0
+    }
+  }
+  catch {
+    // 人脸服务不可用时不影响个人信息页
+  }
+}
+
+function goFaceEnroll() {
+  navTo('/pages/about/face')
+}
+
+function goSignature() {
+  navTo('/pages/about/signature')
+}
+
+function handleSignatureCardClick() {
+  if (signatureUrl.value)
+    return
+  goSignature()
+}
+
+function previewSignature() {
+  previewImg(signatureUrl.value)
 }
 
 function logOut() {
@@ -108,8 +154,29 @@ function logOut() {
   })
 }
 
+async function loadAppVersion() {
+  try {
+    const ver = await getLocalAppVersion()
+    appVersionText.value = `${ver.versionName} (${ver.versionCode})`
+  }
+  catch {
+    appVersionText.value = '-'
+  }
+}
+
+function handleCheckUpdate() {
+  // #ifdef APP-PLUS
+  checkUpdate({ manual: true })
+  // #endif
+  // #ifndef APP-PLUS
+  uni.showToast({ title: '请在 App 中检查更新', icon: 'none' })
+  // #endif
+}
+
 onShow(() => {
   loadUserInfo()
+  loadFaceStatus()
+  loadAppVersion()
 })
 </script>
 
@@ -166,7 +233,7 @@ onShow(() => {
       </view>
     </view>
 
-    <view class="info-card mb-4 overflow-hidden rounded-2 bg-white shadow-sm dark:bg-[var(--wot-dark-background2)]">
+    <view class="info-card mb-3 overflow-hidden rounded-2 bg-white shadow-sm dark:bg-[var(--wot-dark-background2)]">
       <view class="info-item">
         <text class="info-label">
           手机号
@@ -214,6 +281,89 @@ onShow(() => {
         <text class="info-value">
           {{ joinTimeText }}
         </text>
+      </view>
+    </view>
+
+    <view
+      class="info-card mb-4 overflow-hidden rounded-2 bg-white shadow-sm dark:bg-[var(--wot-dark-background2)]"
+      @click="goFaceEnroll"
+    >
+      <view class="info-item last">
+        <text class="info-label">
+          人脸录入
+        </text>
+        <view class="flex items-center">
+          <text class="info-value">
+            {{ faceStatusText }}
+          </text>
+          <wd-icon name="arrow-right" size="16px" color="#999" custom-style="margin-left: 4px" />
+        </view>
+      </view>
+    </view>
+
+    <view
+      class="info-card mb-4 overflow-hidden rounded-2 bg-white shadow-sm dark:bg-[var(--wot-dark-background2)]"
+      @click="handleSignatureCardClick"
+    >
+      <view :class="['info-item', signatureUrl ? '' : 'last']">
+        <text class="info-label">
+          电子签名
+        </text>
+        <view class="flex items-center">
+          <text class="info-value">
+            {{ signatureStatusText }}
+          </text>
+          <wd-icon
+            v-if="!signatureUrl"
+            name="arrow-right"
+            size="16px"
+            color="#999"
+            custom-style="margin-left: 4px"
+          />
+        </view>
+      </view>
+      <view v-if="signatureUrl" class="signature-preview px-4 pb-4">
+        <image
+          class="signature-preview-img"
+          :src="signatureUrl"
+          mode="aspectFit"
+          @click.stop="previewSignature"
+        />
+        <view class="mt-3 flex items-center justify-between">
+          <text class="text-3 wot-text-text-secondary" @click.stop="previewSignature">
+            点击图片查看
+          </text>
+          <text
+            class="text-3.5"
+            :style="{ color: currentThemeColor.primary }"
+            @click.stop="goSignature"
+          >
+            重新签署
+          </text>
+        </view>
+      </view>
+    </view>
+
+    <view
+      class="info-card mb-4 overflow-hidden rounded-2 bg-white shadow-sm dark:bg-[var(--wot-dark-background2)]"
+      @click="handleCheckUpdate"
+    >
+      <view class="info-item last">
+        <text class="info-label">
+          当前版本
+        </text>
+        <view class="flex items-center">
+          <text class="info-value">
+            {{ appVersionText }}
+          </text>
+          <text
+            class="ml-2 text-3.5"
+            :style="{ color: currentThemeColor.primary }"
+          >
+            检查更新
+          </text>
+          <wd-icon name="arrow-right" size="16px" color="#999" custom-style="margin-left: 4px" />
+        </view>
       </view>
     </view>
 
@@ -291,6 +441,17 @@ onShow(() => {
 
 .logout-btn {
   height: 48px;
+}
+
+.signature-preview-img {
+  width: 100%;
+  height: 120px;
+  background: var(--wot-color-bg, #f5f5f5);
+  border-radius: 8px;
+}
+
+.dark .signature-preview-img {
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .dark .info-item {

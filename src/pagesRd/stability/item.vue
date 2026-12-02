@@ -10,15 +10,20 @@ import type {
 import { onLoad } from '@dcloudio/uni-app'
 import { useGlobalToast } from '@/composables/useGlobalToast'
 import {
+  calcStabilityNextDate,
   consolidateGroupsColumnMeta,
   fillGroupColumnOk,
-  findClosestColIndex,
   findGroupByTemp,
   getCellValue,
   getGroupColumnRecordMeta,
   parseJsonArray,
+  selectDefaultColIndex,
   setGroupCellValue,
 } from '@/utils/rd/stabilityRecord'
+import {
+  buildStabilityTables,
+  resolveDefaultTemplateKey,
+} from '@/utils/rd/stabilityTemplate'
 import http from '@/utils/request'
 
 definePage({
@@ -89,41 +94,7 @@ const fillSelectedColumnOk = () => {
     toast.warning('请先选择要填写的检测日期列')
     return
   }
-  fillGroupColumnOk(matchedGroup.value, selectedColIndex.value)
-}
-
-const applyMatchedGroup = (temp: string) => {
-  const matched = findGroupByTemp(
-    temp,
-    recordArray,
-    baseColArray,
-    cycleRecordArray,
-    cycleColArray,
-  )
-  if (!matched) {
-    matchedGroup.value = null
-    groupIndex.value = -1
-    toast.error(`未找到温度「${temp}」对应的检测模板`)
-    return false
-  }
-
-  isCycle.value = matched.isCycle
-  groupIndex.value = matched.groupIndex
-  matchedGroup.value = matched.group
-
-  activeColArray.length = 0
-  activeColArray.push(...matched.colArray)
-
-  if (!activeColArray.length) {
-    toast.warning('暂无检测日期列，请先在后台初始化模板')
-    selectedColIndex.value = null
-    return false
-  }
-
-  if (selectedColIndex.value === null || selectedColIndex.value >= activeColArray.length)
-    selectedColIndex.value = findClosestColIndex(activeColArray, startTime.value)
-
-  return true
+  fillGroupColumnOk(matchedGroup.value, selectedColIndex.value, selectedColLabel.value)
 }
 
 const loadDetail = async (id: number, temp: string) => {
@@ -153,15 +124,57 @@ const loadDetail = async (id: number, temp: string) => {
     cycleColArray.length = 0
     cycleColArray.push(...parseJsonArray<StabilityColItem>(res.data.cycleColArray))
 
-    if (!recordArray.length && !cycleRecordArray.length) {
-      toast.warning('暂无测试数据，请先在后台初始化模板')
+    if (!recordArray.length) {
+      const built = buildStabilityTables(resolveDefaultTemplateKey(res.data.customerName))
+      recordArray.length = 0
+      recordArray.push(...built.recordArray)
+      baseColArray.length = 0
+      baseColArray.push(...built.colArray)
+      cycleRecordArray.length = 0
+      cycleRecordArray.push(...built.cycleRecordArray)
+      cycleColArray.length = 0
+      cycleColArray.push(...built.cycleColArray)
+      if (stabilityId.value) {
+        await http.put('/rd/stability', {
+          id: stabilityId.value,
+          colArray: JSON.stringify(baseColArray),
+          recordArray: JSON.stringify(recordArray),
+          cycleColArray: JSON.stringify(cycleColArray),
+          cycleRecordArray: JSON.stringify(cycleRecordArray),
+        })
+      }
+    }
+
+    // 先匹配温度组拿到列，再合并 meta，最后选中下一未填列
+    const matched = findGroupByTemp(
+      temp,
+      recordArray,
+      baseColArray,
+      cycleRecordArray,
+      cycleColArray,
+    )
+    if (!matched) {
       matchedGroup.value = null
+      groupIndex.value = -1
+      toast.error(`未找到温度「${temp}」对应的检测模板`)
       return
     }
 
-    applyMatchedGroup(temp)
-    const groups = isCycle.value ? cycleRecordArray : recordArray
+    isCycle.value = matched.isCycle
+    groupIndex.value = matched.groupIndex
+    matchedGroup.value = matched.group
+    activeColArray.length = 0
+    activeColArray.push(...matched.colArray)
+
+    const groups = matched.isCycle ? cycleRecordArray : recordArray
     consolidateGroupsColumnMeta(groups, activeColArray.length)
+
+    if (!activeColArray.length) {
+      toast.warning('暂无检测日期列，请先在后台初始化模板')
+      selectedColIndex.value = null
+      return
+    }
+    selectedColIndex.value = selectDefaultColIndex(groups, activeColArray.length)
   }
   finally {
     pageLoading.value = false
@@ -184,11 +197,17 @@ const submit = async () => {
 
   try {
     btnLoading.value = true
-    const payload: Partial<Stability> = { id: stabilityId.value }
+    const nextDate = calcStabilityNextDate(baseColArray, startTime.value, recordArray)
+    const payload: Record<string, unknown> = { id: stabilityId.value }
     if (isCycle.value)
       payload.cycleRecordArray = JSON.stringify(cycleRecordArray)
     else
       payload.recordArray = JSON.stringify(recordArray)
+
+    if (nextDate)
+      payload.nextDate = nextDate
+    else
+      payload.params = { clearNextDate: true }
 
     const res = await http.put('/rd/stability', payload) as ApiResult<unknown>
     if (res.code === 200) {

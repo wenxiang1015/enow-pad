@@ -2,7 +2,7 @@
   "globalStyle": {
     "navigationBarBackgroundColor": "@navBgColor",
     "navigationBarTextStyle": "@navTxtStyle",
-    "navigationBarTitleText": "Wot Starter",
+    "navigationBarTitleText": "宜侬APP",
     "backgroundColor": "@bgColor",
     "backgroundTextStyle": "@bgTxtStyle",
     "backgroundColorTop": "@bgColorTop",
@@ -55,6 +55,24 @@
       "name": "bluetooth",
       "style": {
         "navigationBarTitleText": "蓝牙打印机"
+      }
+    },
+    // #ifdef APP || H5
+    {
+      "path": "pages/about/face",
+      "type": "page",
+      "name": "faceEnroll",
+      "style": {
+        "navigationBarTitleText": "人脸录入"
+      }
+    },
+    // #endif
+    {
+      "path": "pages/about/signature",
+      "type": "page",
+      "name": "userSignature",
+      "style": {
+        "navigationBarTitleText": "电子签名"
       }
     }
   ],
@@ -136,11 +154,27 @@
           }
         },
         {
-          "path": "equipmentException/evaluate",
+          "path": "dayLineUser/hours",
           "type": "page",
-          "name": "equipmentExceptionEvaluate",
+          "name": "dayLineUserHours",
           "style": {
-            "navigationBarTitleText": "异常评价"
+            "navigationBarTitleText": "人员工时"
+          }
+        },
+        {
+          "path": "dayLineUser/index",
+          "type": "page",
+          "name": "dayLineUserList",
+          "style": {
+            "navigationBarTitleText": "每日产线人员名单"
+          }
+        },
+        {
+          "path": "dayLineUser/save",
+          "type": "page",
+          "name": "dayLineUserSave",
+          "style": {
+            "navigationBarTitleText": "每日产线人员名单"
           }
         },
         {
@@ -148,7 +182,7 @@
           "type": "page",
           "name": "equipmentExceptionIndex",
           "style": {
-            "navigationBarTitleText": "设备异常记录",
+            "navigationBarTitleText": "异常记录",
             "enablePullDownRefresh": true
           }
         },
@@ -157,7 +191,7 @@
           "type": "page",
           "name": "equipmentExceptionList",
           "style": {
-            "navigationBarTitleText": "设备异常"
+            "navigationBarTitleText": "异常"
           }
         },
         {
@@ -165,7 +199,7 @@
           "type": "page",
           "name": "equipmentExceptionSave",
           "style": {
-            "navigationBarTitleText": "设备异常登记"
+            "navigationBarTitleText": "异常登记"
           }
         },
         {
@@ -183,6 +217,23 @@
           "name": "equipmentInspectionItem",
           "style": {
             "navigationBarTitleText": "点检项目"
+          }
+        },
+        {
+          "path": "equipmentRepair/complete",
+          "type": "page",
+          "name": "equipmentRepairComplete",
+          "style": {
+            "navigationBarTitleText": "完成维修"
+          }
+        },
+        {
+          "path": "equipmentRepair/index",
+          "type": "page",
+          "name": "equipmentRepairIndex",
+          "style": {
+            "navigationBarTitleText": "设备维修记录",
+            "enablePullDownRefresh": true
           }
         },
         {
@@ -209,6 +260,15 @@
           "name": "mesLot",
           "style": {
             "navigationBarTitleText": "mes生产批",
+            "enablePullDownRefresh": true
+          }
+        },
+        {
+          "path": "mo/index",
+          "type": "page",
+          "name": "orderScheduleMo",
+          "style": {
+            "navigationBarTitleText": "工单",
             "enablePullDownRefresh": true
           }
         },
@@ -267,7 +327,7 @@
           "type": "page",
           "name": "workReportList",
           "style": {
-            "navigationBarTitleText": "报工记录"
+            "navigationBarTitleText": "报工"
           }
         },
         {
@@ -311,12 +371,76 @@
           }
         },
         {
+          "path": "mesLot/mesLotDayLine/hours",
+          "type": "page",
+          "name": "mesLotDayLineHours",
+          "style": {
+            "navigationBarTitleText": "上下工"
+          }
+        },
+        {
+          "path": "mesLot/mesLotDayLine/hoursOp",
+          "type": "page",
+          "name": "mesLotDayLineHoursOp",
+          "style": {
+            "navigationBarTitleText": "上下工"
+          }
+        },
+        {
+          "path": "mesLot/mesLotDayLine/index",
+          "type": "page",
+          "name": "mesLotDayLineVerification",
+          "style": {
+            "navigationBarTitleText": "生产批班次",
+            "enablePullDownRefresh": true
+          }
+        },
+        {
+          "path": "mesLot/mesLotDayLine/makeUp",
+          "type": "page",
+          "name": "mesLotDayLineMakeUp",
+          "style": {
+            "navigationBarTitleText": "配制工艺"
+          }
+        },
+        {
+          "path": "mesLot/mesLotDayLine/material",
+          "type": "page",
+          "name": "mesLotDayLineMaterial",
+          "style": {
+            "navigationBarTitleText": "上料"
+          }
+        },
+        {
+          "path": "mesLot/mesLotDayLine/productionLog",
+          "type": "page",
+          "name": "mesLotDayLineProductionLog",
+          "style": {
+            "navigationBarTitleText": "生产记录表"
+          }
+        },
+        {
+          "path": "mesLot/mesLotDayLine/save",
+          "type": "page",
+          "name": "mesLotDayLineVerificationSave",
+          "style": {
+            "navigationBarTitleText": "生产批班次登记"
+          }
+        },
+        {
+          "path": "mesLot/mesLotDayLine/workInstruction",
+          "type": "page",
+          "name": "mesLotDayLineWorkInstruction",
+          "style": {
+            "navigationBarTitleText": "作业指导书"
+          }
+        },
+        {
           "path": "mesLot/processVerification/index",
           "type": "page",
           "name": "mesLotProcessVerification",
           "style": {
-            "navigationBarTitleText": "生产过程",
-            "enablePullDownRefresh": true
+            "navigationBarTitleText": "生产批班次"
           }
         },
         {
@@ -324,7 +448,7 @@
           "type": "page",
           "name": "mesLotProcessVerificationSave",
           "style": {
-            "navigationBarTitleText": "生产过程登记"
+            "navigationBarTitleText": "生产批班次登记"
           }
         }
       ]
@@ -495,6 +619,15 @@
           }
         },
         {
+          "path": "stability/save",
+          "type": "page",
+          "name": "rdStabilitySave",
+          "style": {
+            "navigationBarTitleText": "配方稳定性"
+          }
+        },
+        // #ifdef MP-WEIXIN
+        {
           "path": "stability/record",
           "type": "page",
           "name": "rdStabilityRecord",
@@ -502,12 +635,31 @@
             "navigationBarTitleText": "基础测试"
           }
         },
+        // #endif
+        // #ifdef APP || H5
+        {
+          "path": "stability/record",
+          "type": "page",
+          "name": "rdStabilityRecord",
+          "style": {
+            "navigationBarTitleText": "稳定性记录"
+          }
+        },
+        // #endif
         {
           "path": "stability/item",
           "type": "page",
           "name": "rdStabilityItem",
           "style": {
             "navigationBarTitleText": "扫码录入"
+          }
+        },
+        {
+          "path": "stability/formulaSpec",
+          "type": "page",
+          "name": "rdStabilityFormulaSpec",
+          "style": {
+            "navigationBarTitleText": "配方SPEC"
           }
         },
         {
@@ -533,6 +685,72 @@
           "name": "qcMaterialTestingRecord",
           "style": {
             "navigationBarTitleText": "测试记录"
+          }
+        },
+        // #ifdef APP || H5
+        {
+          "path": "stability/setup",
+          "type": "page",
+          "name": "rdStabilitySetup",
+          "style": {
+            "navigationBarTitleText": "手动调整"
+          }
+        }
+        // #endif
+      ]
+    },
+    {
+      "root": "pagesE10",
+      "pages": [
+        // GENERATED BY UNI-PAGES, PLATFORM: APP || H5
+        {
+          "path": "issueReceipt/doc",
+          "type": "page",
+          "name": "e10IssueReceiptByDoc",
+          "style": {
+            "navigationBarTitleText": "领料单汇总",
+            "enablePullDownRefresh": true
+          }
+        },
+        {
+          "path": "issueReceipt/index",
+          "type": "page",
+          "name": "e10IssueReceiptList",
+          "style": {
+            "navigationBarTitleText": "领料单",
+            "enablePullDownRefresh": true
+          }
+        },
+        {
+          "path": "issueReceipt/item",
+          "type": "page",
+          "name": "e10IssueReceiptByItem",
+          "style": {
+            "navigationBarTitleText": "物料汇总",
+            "enablePullDownRefresh": true
+          }
+        }
+      ]
+    },
+    {
+      "root": "pagesHr",
+      "pages": [
+        // GENERATED BY UNI-PAGES, PLATFORM: APP || H5
+        {
+          "path": "index",
+          "type": "page",
+          "name": "pagesHrIndex",
+          "style": {
+            "navigationBarTitleText": "人事"
+          }
+        },
+        {
+          "path": "user/index",
+          "type": "page",
+          "name": "pagesHrUser",
+          "style": {
+            "navigationBarTitleText": "人员信息",
+            "enablePullDownRefresh": true
           }
         }
       ]

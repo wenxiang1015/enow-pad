@@ -4,6 +4,7 @@ export interface Stability {
   projectNo?: string
   labNo?: string
   productName?: string
+  formulaId?: number
   formulaCode?: string
   standardType?: string
   pfType?: number
@@ -11,6 +12,7 @@ export interface Stability {
   submitOrNote?: number
   similarFormula?: string
   stabilityCodeFrom?: string
+  relationRemark?: string
   erpNo?: string
   appearance?: string
   color?: string
@@ -18,17 +20,22 @@ export interface Stability {
   ph?: string
   viscosityHardness?: string
   centrifugation?: string
+  microscopicStructure?: string
   remark?: string
   stabilityCode?: string
   ypFrom?: number
   batchNo?: string
   ypTime?: string
   stabilityStatus?: number
-  songyangren?: string
+  createBy?: string
   jyUser?: string
   startTime?: string
   endTime?: string
+  /** 下次测试日期 */
+  nextDate?: string
   conclusion?: string
+  remind?: string
+  note?: string
   createdTime?: string
   qrCode?: string
   recordArray?: string
@@ -36,6 +43,12 @@ export interface Stability {
   cycleRecordArray?: string
   cycleColArray?: string
   files?: string
+  /** 异常图片图片，逗号分隔 URL */
+  imgs?: string
+  /** APP 送样快照，只读展示 */
+  temperatureLabels?: string
+  physicalTestLabels?: string
+  otherCondition?: string
 }
 
 /** Column label item */

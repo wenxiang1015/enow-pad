@@ -11,6 +11,9 @@ const { themeVars, theme } = useManualTheme()
     <global-loading />
     <global-toast />
     <global-dialog />
+    <!-- #ifdef APP-PLUS -->
+    <force-update-popup />
+    <!-- #endif -->
     <!-- #ifdef MP-WEIXIN -->
     <privacy-popup />
     <!-- #endif -->

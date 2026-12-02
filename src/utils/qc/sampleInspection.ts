@@ -207,15 +207,34 @@ export function sampleItemUnit(mb005?: string) {
   return ['101', '102', '104', '107', '109'].includes(mb005 || '') ? 'pcs' : 'g'
 }
 
+/** 首件/中件/末件勾选文案，选中项打钩 */
+export function formatLyTypeCheckboxes(selectedType: string) {
+  return ['0', '1', '2']
+    .map((type) => {
+      const label = getOptionsLabel(lyTypeOptions, type)
+      return `${type === selectedType ? '☑' : '□'}${label}`
+    })
+    .join('  ')
+}
+
 export function getRowLyTypeText(row?: InspectionArrayItem) {
   if (!row?.label?.includes('留样')) {
     return ''
   }
-  if (row.type != null && row.type !== '') {
-    return getOptionsLabel(lyTypeOptions, row.type)
+  let type = row.type
+  if ((type == null || type === '') && row.label !== '留样') {
+    const name = row.label.replace('留样', '')
+    const matched = lyTypeOptions.find(o => o.label === name)
+    type = matched?.value
+    if (!type) {
+      return name
+    }
   }
-  if (row.label !== '留样') {
-    return row.label.replace('留样', '')
+  if (type === '0' || type === '1' || type === '2') {
+    return formatLyTypeCheckboxes(type)
+  }
+  if (type != null && type !== '') {
+    return getOptionsLabel(lyTypeOptions, type)
   }
   return ''
 }

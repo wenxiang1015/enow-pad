@@ -21,7 +21,7 @@ export interface QcMaterialTesting {
   startDate?: string
   endDate?: string
   nextDate?: string
-  /** 0进行中 1已完成 */
+  /** 0进行中 1已完成 2暂停 */
   stage?: string
   testPhase?: string
   gzlType?: string

@@ -4,6 +4,7 @@ import type { TableData } from '@/types/common/tableData'
 import type { MesLot } from '@/types/production/mesLot'
 import { onLoad, onPullDownRefresh } from '@dcloudio/uni-app'
 import { reactive, ref } from 'vue'
+import { useIsLandscape } from '@/composables/useIsLandscape'
 import http from '@/utils/request'
 import { formatDateParam, getOptionsLabel } from '@/utils/tools'
 
@@ -58,6 +59,7 @@ const dataArray = reactive<MesLot[]>([])
 const total = ref(0)
 const btnLoading = ref(false)
 const showSearch = ref(false)
+const { isLandscape } = useIsLandscape()
 
 const navigateToLot = (row: MesLot) => {
   uni.navigateTo({
@@ -188,63 +190,62 @@ onPullDownRefresh(handleRefresh)
     </wd-button>
   </view>
 
-  <wd-form v-if="showSearch" :model="queryParams" :title-width="110">
-    <wd-form-item title="批次" prop="lotNo">
-      <wd-input v-model="queryParams.lotNo" />
-    </wd-form-item>
-    <wd-form-item
-      title="工厂"
-      :value="getOptionsLabel(factoryOptions, queryParams.factory)"
-      is-link
-      prop="factory"
-      @click="showFactoryPicker = true"
-    />
-    <wd-form-item
-      title="工单类型"
-      :value="getOptionsLabel(mb005Options, queryParams.mb005)"
-      is-link
-      prop="mb005"
-      @click="showMb005Picker = true"
-    />
-    <wd-form-item title="MES订单号" prop="roNo">
-      <wd-input v-model="queryParams.roNo" />
-    </wd-form-item>
-    <wd-form-item title="品号" prop="productNo">
-      <wd-input v-model="queryParams.productNo" />
-    </wd-form-item>
-    <wd-form-item title="产品品名" prop="productName">
-      <wd-input v-model="queryParams.productName" />
-    </wd-form-item>
-    <wd-form-item title="客户编号" prop="customerNo">
-      <wd-input v-model="queryParams.customerNo" />
-    </wd-form-item>
-    <wd-form-item
-      title="类型"
-      :value="getOptionsLabel(typeOptions, queryParams.type)"
-      is-link
-      prop="type"
-      @click="showTypePicker = true"
-    />
-    <wd-form-item title="工单编号" prop="scheduleCode">
-      <wd-input v-model="queryParams.scheduleCode" />
-    </wd-form-item>
-    <wd-form-item
-      title="开批日期"
-      :value="`${queryParams.startTime}--${queryParams.endTime}`"
-      is-link
-      prop="startTime"
-      @click="showWipDatePicker = true"
-    />
-
-    <view class="filter-actions">
-      <view>
-        <wd-button size="small" @click="resetQuery">
-          重置
-        </wd-button>
-        <wd-button size="small" @click="handleQuery">
-          查询
-        </wd-button>
-      </view>
+  <wd-form v-if="showSearch" class="search-form" :model="queryParams" :title-width="110">
+    <view class="search-form__grid" :class="{ 'is-landscape': isLandscape }">
+      <wd-form-item title="批次" prop="lotNo">
+        <wd-input v-model="queryParams.lotNo" />
+      </wd-form-item>
+      <wd-form-item
+        title="工厂"
+        :value="getOptionsLabel(factoryOptions, queryParams.factory)"
+        is-link
+        prop="factory"
+        @click="showFactoryPicker = true"
+      />
+      <wd-form-item
+        title="工单类型"
+        :value="getOptionsLabel(mb005Options, queryParams.mb005)"
+        is-link
+        prop="mb005"
+        @click="showMb005Picker = true"
+      />
+      <wd-form-item title="MES订单号" prop="roNo">
+        <wd-input v-model="queryParams.roNo" />
+      </wd-form-item>
+      <wd-form-item title="品号" prop="productNo">
+        <wd-input v-model="queryParams.productNo" />
+      </wd-form-item>
+      <wd-form-item title="产品品名" prop="productName">
+        <wd-input v-model="queryParams.productName" />
+      </wd-form-item>
+      <wd-form-item title="客户编号" prop="customerNo">
+        <wd-input v-model="queryParams.customerNo" />
+      </wd-form-item>
+      <wd-form-item
+        title="类型"
+        :value="getOptionsLabel(typeOptions, queryParams.type)"
+        is-link
+        prop="type"
+        @click="showTypePicker = true"
+      />
+      <wd-form-item title="工单编号" prop="scheduleCode">
+        <wd-input v-model="queryParams.scheduleCode" />
+      </wd-form-item>
+      <wd-form-item
+        title="开批日期"
+        :value="`${queryParams.startTime}--${queryParams.endTime}`"
+        is-link
+        prop="startTime"
+        @click="showWipDatePicker = true"
+      />
+    </view>
+    <view class="search-form__actions">
+      <wd-button size="small" @click="resetQuery">
+        重置
+      </wd-button>
+      <wd-button size="small" @click="handleQuery">
+        查询
+      </wd-button>
     </view>
   </wd-form>
 
@@ -403,12 +404,5 @@ onPullDownRefresh(handleRefresh)
   align-items: center;
   justify-content: space-between;
   gap: 10rpx;
-}
-
-.filter-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20rpx;
 }
 </style>

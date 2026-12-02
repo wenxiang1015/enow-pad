@@ -4,6 +4,7 @@ import type { Options } from '@/types/common/options'
 import type { TableData } from '@/types/common/tableData'
 import type { MesLotDayLine } from '@/types/production/mesLotDayLine'
 import { useGlobalToast } from '@/composables/useGlobalToast'
+import { useIsLandscape } from '@/composables/useIsLandscape'
 import http from '@/utils/request'
 import { formatDateParam } from '@/utils/tools'
 
@@ -19,6 +20,7 @@ definePage({
 })
 
 const toast = useGlobalToast()
+const { isLandscape } = useIsLandscape()
 const btnLoading = ref(false)
 const showSearch = ref(true)
 const currentLotNo = ref<string>()
@@ -185,39 +187,43 @@ onUnload(() => {
     </view>
   </view>
 
-  <wd-form v-if="showSearch" :model="queryParams" :title-width="110">
-    <wd-form-item title="物料批" prop="lotCode">
-      <wd-input v-model="queryParams.lotCode" />
-    </wd-form-item>
-    <wd-form-item
-      title="日期"
-      prop="workDate"
-      is-link
-      :value="workDateText"
-      @click="showWorkDatePicker = true"
-    />
-    <wd-form-item
-      title="班次"
-      :value="getOptionsLabel(sailingsOptions, queryParams.sailings)"
-      is-link
-      prop="sailings"
-      @click="showSailingsPicker = true"
-    />
-    <wd-form-item title="线号" prop="lineNo">
-      <wd-input v-model="queryParams.lineNo" />
-    </wd-form-item>
-    <wd-form-item
-      title="加工厂"
-      :value="getOptionsLabel(factoryOptions, queryParams.factory)"
-      is-link
-      prop="factory"
-      @click="showFactoryPicker = true"
-    />
-    <view class="filter-actions">
-      <!-- <wd-button size="small" plain @click="navigateToSave()">
-        新增
-      </wd-button> -->
-      <view class="filter-actions-right">
+  <wd-form v-if="showSearch" class="search-form" :model="queryParams" :title-width="110">
+    <view class="search-form__grid" :class="{ 'is-landscape': isLandscape }">
+      <wd-form-item title="物料批" prop="lotCode">
+        <wd-input v-model="queryParams.lotCode" />
+      </wd-form-item>
+      <wd-form-item
+        title="日期"
+        prop="workDate"
+        is-link
+        :value="workDateText"
+        @click="showWorkDatePicker = true"
+      />
+      <wd-form-item
+        title="班次"
+        :value="getOptionsLabel(sailingsOptions, queryParams.sailings)"
+        is-link
+        prop="sailings"
+        @click="showSailingsPicker = true"
+      />
+      <wd-form-item title="线号" prop="lineNo">
+        <wd-input v-model="queryParams.lineNo" />
+      </wd-form-item>
+      <wd-form-item
+        title="加工厂"
+        :value="getOptionsLabel(factoryOptions, queryParams.factory)"
+        is-link
+        prop="factory"
+        @click="showFactoryPicker = true"
+      />
+    </view>
+    <view class="search-form__actions">
+      <view class="search-form__actions-left">
+        <!-- <wd-button size="small" plain @click="navigateToSave()">
+          新增
+        </wd-button> -->
+      </view>
+      <view class="search-form__actions-right">
         <wd-button size="small" @click="resetQuery">
           重置
         </wd-button>
@@ -320,16 +326,4 @@ onUnload(() => {
   gap: 10rpx;
 }
 
-.filter-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20rpx;
-}
-
-.filter-actions-right {
-  display: flex;
-  align-items: center;
-  gap: 20rpx;
-}
 </style>

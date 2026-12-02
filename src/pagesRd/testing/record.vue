@@ -25,10 +25,12 @@ import {
   fillTmColumnOk,
   fillXrxColumnOk,
   findNextUnoperatedColIndex,
+  findPrevOperatedColIndex,
   getColumnRecordMeta,
   syncColumnMeta,
 } from '@/utils/qc/materialTestingRecord'
 import http, { forceHideLoading } from '@/utils/request'
+import { getDictLabel, getDictOptions } from '@/utils/tools'
 
 definePage({
   name: 'qcMaterialTestingRecord',
@@ -63,7 +65,10 @@ const btnLoading = ref(false)
 const pageLoading = ref(false)
 const showColPicker = ref(false)
 const showStagePicker = ref(false)
+const showConclusionPicker = ref(false)
 const form = reactive<QcMaterialTesting>({})
+/** 与 PC ImageUpload 对齐：逗号分隔 URL */
+const imgsList = ref('')
 const bcpArray = reactive<QcMaterialTestContentItem[]>([])
 const bcArray = reactive<QcMaterialTestBcItem[]>([])
 const colArray = reactive<QcMaterialTestColItem[]>([])
@@ -74,11 +79,28 @@ const selectedColIndex = ref<number | null>(null)
 const stageOptions: Options[] = [
   { value: '0', label: '进行中' },
   { value: '1', label: '已完成' },
+  { value: '2', label: '暂停' },
 ]
+
+const conclusionOptions: Options[] = (() => {
+  const list = getDictOptions('qc_material_test_result') as { dictValue: string, dictLabel: string }[] | undefined
+  if (!list?.length)
+    return []
+  return list.map(item => ({
+    value: item.dictValue,
+    label: item.dictLabel,
+  }))
+})()
 
 const stageLabel = computed(() => {
   const hit = stageOptions.find(i => i.value === String(form.stage ?? '0'))
   return hit?.label || '进行中'
+})
+
+const conclusionLabel = computed(() => {
+  if (!form.conclusion)
+    return '请选择'
+  return getDictLabel('qc_material_test_result', form.conclusion) || form.conclusion
 })
 
 const isXrx = computed(() => form.type === 'xrx')
@@ -96,6 +118,21 @@ const selectedColLabel = computed(() => {
   if (selectedColIndex.value === null)
     return ''
   return colArray[selectedColIndex.value]?.label || ''
+})
+
+const hasValueAtCol = (colIndex: number) =>
+  isXrx.value
+    ? columnHasValueXrx(dataArray, colIndex)
+    : columnHasValueTm(tmDataArray, colIndex)
+
+const prevColIndex = computed(() =>
+  findPrevOperatedColIndex(colArray, selectedColIndex.value, hasValueAtCol),
+)
+
+const prevColLabel = computed(() => {
+  if (prevColIndex.value === null)
+    return ''
+  return colArray[prevColIndex.value]?.label || ''
 })
 
 const columnRecordMeta = computed(() =>
@@ -165,7 +202,10 @@ const buildTableData = (codes: string[]): FlatRow[] => {
 const baseTableData = computed(() => buildTableData(BASE_OBS_CODES))
 
 const handleSpan = ({ row, columnIndex }: SpanMethodParams) => {
-  if ([0, 1, 2, 5, 6].includes(columnIndex)) {
+  const spanCols = prevColIndex.value !== null
+    ? [0, 1, 2, 6, 7]
+    : [0, 1, 2, 5, 6]
+  if (spanCols.includes(columnIndex)) {
     if (row.rowSpan > 0)
       return { rowspan: row.rowSpan, colspan: 1 }
     return { rowspan: 0, colspan: 0 }
@@ -225,50 +265,49 @@ const setTmCellValue = (row: Record<string, any>, value: string | number) => {
     clearColumnMetaIfEmpty(colArray, selectedColIndex.value, columnHasValueTm(tmDataArray, selectedColIndex.value))
 }
 
-const toFileItems = (value: unknown): SimpleFileItem[] => {
+const formatCellText = (value: unknown) => {
   if (value === undefined || value === null || value === '')
+    return ''
+  return Array.isArray(value) ? value.join(',') : String(value)
+}
+
+const getPrevCellValue = (row: Record<string, any>) => {
+  if (prevColIndex.value === null)
+    return ''
+  const item = getObsItem(row, BASE_OBS_CODES)
+  if (!item)
+    return ''
+  return formatCellText(item[cellKey(prevColIndex.value)])
+}
+
+const getTmPrevCellValue = (row: Record<string, any>) => {
+  if (prevColIndex.value === null)
+    return ''
+  return formatCellText(row[cellKey(prevColIndex.value)])
+}
+
+/** 视频落库为对象数组（对齐 PC VideoUpload），ImageUpload 边界转成逗号 URL */
+const videoListToString = (list: unknown): string => {
+  if (!Array.isArray(list) || !list.length)
+    return ''
+  return list
+    .map(item => String((item as SimpleFileItem)?.url || '').trim())
+    .filter(Boolean)
+    .join(',')
+}
+
+const stringToVideoList = (value: string): SimpleFileItem[] => {
+  const text = String(value || '').trim()
+  if (!text)
     return []
-  if (Array.isArray(value)) {
-    return value
-      .map((item, index) => {
-        if (typeof item === 'string') {
-          const url = item.trim()
-          return url ? { name: `file-${index + 1}`, url } : null
-        }
-        if (item && typeof item === 'object') {
-          const url = String((item as SimpleFileItem).url || '').trim()
-          if (!url)
-            return null
-          return {
-            name: (item as SimpleFileItem).name || `file-${index + 1}`,
-            url,
-          }
-        }
-        return null
-      })
-      .filter(Boolean) as SimpleFileItem[]
-  }
-  if (typeof value === 'string') {
-    const text = value.trim()
-    if (!text)
-      return []
-    if (text.startsWith('[') || text.startsWith('{')) {
-      try {
-        return toFileItems(JSON.parse(text))
-      }
-      catch {
-        return []
-      }
-    }
-    return text
-      .split(',')
-      .map((url, index) => {
-        const next = url.trim()
-        return next ? { name: `file-${index + 1}`, url: next } : null
-      })
-      .filter(Boolean) as SimpleFileItem[]
-  }
-  return []
+  return text
+    .split(',')
+    .map(url => url.trim())
+    .filter(Boolean)
+    .map((url, index) => ({
+      name: url.split('/').pop() || `video-${index + 1}`,
+      url,
+    }))
 }
 
 const getMediaItem = (row: Record<string, any>, code: 'img' | 'video') => {
@@ -278,69 +317,64 @@ const getMediaItem = (row: Record<string, any>, code: 'img' | 'video') => {
   return getItemsByCodes(group, [code])[0] || null
 }
 
-const getImgFiles = (row: Record<string, any>) => {
+const getImgValue = (row: Record<string, any>) => {
   if (selectedColIndex.value === null)
-    return []
+    return ''
   const item = getMediaItem(row, 'img')
   if (!item)
-    return []
-  return toFileItems(item[cellKey(selectedColIndex.value)])
+    return ''
+  return item[cellKey(selectedColIndex.value)] || ''
 }
 
-const setImgFiles = (row: Record<string, any>, files: SimpleFileItem[]) => {
+const setImgValue = (row: Record<string, any>, value: string) => {
   if (selectedColIndex.value === null)
     return
   const item = getMediaItem(row, 'img')
   if (!item)
     return
   const key = cellKey(selectedColIndex.value)
-  item[key] = (files || [])
-    .map(file => file.url)
-    .filter(Boolean)
-    .join(',')
+  item[key] = value || ''
   if (item[key])
     syncColumnMeta(colArray, selectedColIndex.value)
   else
     clearColumnMetaIfEmpty(colArray, selectedColIndex.value, columnHasValueXrx(dataArray, selectedColIndex.value))
 }
 
-const getVideoFiles = (row: Record<string, any>) => {
+const getVideoValue = (row: Record<string, any>) => {
   if (selectedColIndex.value === null)
-    return []
+    return ''
   const item = getMediaItem(row, 'video')
   if (!item)
-    return []
-  return toFileItems(item[cellKey(selectedColIndex.value)])
+    return ''
+  return videoListToString(item[cellKey(selectedColIndex.value)])
 }
 
-const setVideoFiles = (row: Record<string, any>, files: SimpleFileItem[]) => {
+const setVideoValue = (row: Record<string, any>, value: string) => {
   if (selectedColIndex.value === null)
     return
   const item = getMediaItem(row, 'video')
   if (!item)
     return
   const key = cellKey(selectedColIndex.value)
-  const prev = toFileItems(item[key])
-  item[key] = (files || []).map((file, index) => {
+  const prev = Array.isArray(item[key]) ? item[key] as SimpleFileItem[] : []
+  const next = stringToVideoList(value)
+  item[key] = next.map((file, index) => {
     const old = prev.find(i => i.url === file.url)
     return {
-      name: file.name || old?.name || `video-${index + 1}`,
+      name: old?.name || file.name || `video-${index + 1}`,
       url: file.url,
     }
   })
-  if (toFileItems(item[key]).length)
+  if (item[key].length)
     syncColumnMeta(colArray, selectedColIndex.value)
   else
     clearColumnMetaIfEmpty(colArray, selectedColIndex.value, columnHasValueXrx(dataArray, selectedColIndex.value))
 }
 
-const getTmImgFiles = (row: Record<string, any>) => toFileItems(row.img)
+const getTmImgValue = (row: Record<string, any>) => row.img || ''
 
-const setTmImgFiles = (row: Record<string, any>, files: SimpleFileItem[]) => {
-  row.img = (files || [])
-    .map(file => file.url)
-    .filter(Boolean)
-    .join(',')
+const setTmImgValue = (row: Record<string, any>, value: string) => {
+  row.img = value || ''
 }
 
 const fillSelectedColumnOk = () => {
@@ -384,6 +418,7 @@ const loadDetail = async (id: number) => {
     Object.assign(form, res.data)
     if (form.stage == null || form.stage === '')
       form.stage = '0'
+    imgsList.value = res.data.imgs || ''
 
     bcpArray.length = 0
     bcpArray.push(...parseJsonArray<QcMaterialTestContentItem>(res.data.bcpArray))
@@ -471,6 +506,9 @@ const submit = async () => {
       text: JSON.stringify(payload),
       nextDate,
       stage,
+      conclusion: form.conclusion || '',
+      remark: form.remark || '',
+      imgs: imgsList.value || '',
     }
 
     const res = await http.put('/qc/materialTesting', updateBody) as ApiResult<unknown>
@@ -503,6 +541,7 @@ onShow(() => {
   forceHideLoading()
   showColPicker.value = false
   showStagePicker.value = false
+  showConclusionPicker.value = false
 })
 </script>
 
@@ -554,7 +593,7 @@ onShow(() => {
         </view>
 
         <view class="hint">
-          每次只编辑当前选中的时间列
+          观察项目后为上次填写参考，每次只编辑当前选中的时间列
         </view>
 
         <view
@@ -578,19 +617,34 @@ onShow(() => {
 
         <wd-table
           v-else-if="isXrx"
+          :key="`xrx-${prevColIndex ?? 'none'}`"
           :data="baseTableData"
           :span-method="handleSpan"
           :height="480"
+          :row-height="32"
+          class="record-table"
         >
           <wd-table-column prop="project" label="测试项目" align="center" :width="140" />
           <wd-table-column prop="method" label="测试方法" :width="140" />
           <wd-table-column prop="standard" label="判定标准" :width="220" />
           <wd-table-column prop="label" label="观察项目" align="center" :width="100" />
+          <wd-table-column
+            v-if="prevColIndex !== null"
+            prop="prev"
+            :label="`上次(${prevColLabel})`"
+            align="center"
+            :width="140"
+          >
+            <template #value="{ row }">
+              <text class="prev-cell">{{ getPrevCellValue(row) || '-' }}</text>
+            </template>
+          </wd-table-column>
           <wd-table-column prop="value" :label="selectedColLabel || '当次结果'" :width="200">
             <template #value="{ row }">
               <wd-input
                 :model-value="getCellValue(row)"
                 :disabled="selectedColIndex === null"
+                compact
                 clearable
                 @update:model-value="setCellValue(row, $event)"
               />
@@ -600,9 +654,9 @@ onShow(() => {
             <template #value="{ row }">
               <ImageUpload
                 v-if="selectedColIndex !== null"
-                :model-value="getImgFiles(row)"
+                :model-value="getImgValue(row)"
                 :limit="9"
-                @update:model-value="setImgFiles(row, $event)"
+                @update:model-value="setImgValue(row, $event)"
               />
               <text v-else>
                 请先选择时间列
@@ -614,9 +668,9 @@ onShow(() => {
               <ImageUpload
                 v-if="selectedColIndex !== null"
                 accept="video"
-                :model-value="getVideoFiles(row)"
+                :model-value="getVideoValue(row)"
                 :limit="3"
-                @update:model-value="setVideoFiles(row, $event)"
+                @update:model-value="setVideoValue(row, $event)"
               />
               <text v-else>
                 请先选择时间列
@@ -627,14 +681,18 @@ onShow(() => {
 
         <wd-table
           v-else-if="isTm"
+          :key="`tm-${prevColIndex ?? 'none'}`"
           :data="tmDataArray"
           :height="480"
+          :row-height="32"
+          class="record-table"
         >
           <wd-table-column prop="temperature" label="温度" align="center" :width="140">
             <template #value="{ row }">
               <wd-input
                 v-model="row.temperature"
                 type="number"
+                compact
                 clearable
               />
             </template>
@@ -644,16 +702,28 @@ onShow(() => {
               <wd-input
                 v-model="row.nums"
                 type="number"
+                compact
                 clearable
               />
             </template>
           </wd-table-column>
-
+          <wd-table-column
+            v-if="prevColIndex !== null"
+            prop="prev"
+            :label="`上次(${prevColLabel})`"
+            align="center"
+            :width="140"
+          >
+            <template #value="{ row }">
+              <text class="prev-cell">{{ getTmPrevCellValue(row) || '-' }}</text>
+            </template>
+          </wd-table-column>
           <wd-table-column prop="value" :label="selectedColLabel || '当次结果'" :width="200">
             <template #value="{ row }">
               <wd-input
                 :model-value="getTmCellValue(row)"
                 :disabled="selectedColIndex === null"
+                compact
                 clearable
                 @update:model-value="setTmCellValue(row, $event)"
               />
@@ -662,9 +732,9 @@ onShow(() => {
           <wd-table-column prop="img" label="图片" align="center" :width="280">
             <template #value="{ row }">
               <ImageUpload
-                :model-value="getTmImgFiles(row)"
+                :model-value="getTmImgValue(row)"
                 :limit="9"
-                @update:model-value="setTmImgFiles(row, $event)"
+                @update:model-value="setTmImgValue(row, $event)"
               />
             </template>
           </wd-table-column>
@@ -674,6 +744,29 @@ onShow(() => {
       <view v-else class="empty">
         当前测试类型暂不支持 pad 填写
       </view>
+
+      <QcPanel title="结论">
+        <view class="conclusion-panel">
+          <wd-cell
+            title="结论"
+            :value="conclusionLabel"
+            is-link
+            @click="showConclusionPicker = true"
+          />
+          <view class="remark-editor">
+            <text class="field-label">描述</text>
+            <wd-input
+              v-model="form.remark"
+              placeholder="请输入描述"
+              clearable
+            />
+          </view>
+          <view class="imgs-editor">
+            <text class="field-label">图片</text>
+            <ImageUpload v-model="imgsList" />
+          </view>
+        </view>
+      </QcPanel>
     </template>
 
     <wd-select-picker
@@ -689,6 +782,13 @@ onShow(() => {
       type="radio"
       title="测试阶段"
       :columns="stageOptions"
+    />
+    <wd-select-picker
+      v-model="form.conclusion"
+      v-model:visible="showConclusionPicker"
+      type="radio"
+      title="选择结论"
+      :columns="conclusionOptions"
     />
   </view>
 </template>
@@ -747,5 +847,34 @@ onShow(() => {
   padding: 40px 12px;
   text-align: center;
   color: var(--wot-text-secondary, #999);
+}
+
+.record-table {
+  --wot-table-cell-padding: 2px 8px;
+  --wot-table-cell-font-size: 12px;
+  --wot-table-cell-line-height: 18px;
+}
+
+.prev-cell {
+  color: var(--wot-text-secondary, #666);
+  font-size: 12px;
+}
+
+.conclusion-panel {
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--wot-color-white, #fff);
+}
+
+.remark-editor,
+.imgs-editor {
+  padding: 12px 16px;
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--wot-text-secondary, #666);
+  font-size: 14px;
 }
 </style>

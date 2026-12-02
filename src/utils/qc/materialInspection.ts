@@ -1,6 +1,5 @@
 import type { ApiResult } from '@/types/common/apiResult'
 import type { MaterialInspectionItem, QcMaterialRecord } from '@/types/qc/materialRecord'
-import type { SimpleFileItem } from '@/types/common/simpleFileItem'
 import http from '@/utils/request'
 
 export function parseJsonArray<T>(value?: string): T[] {
@@ -13,10 +12,6 @@ export function parseJsonArray<T>(value?: string): T[] {
   catch {
     return []
   }
-}
-
-export function parseImgs(value?: string): SimpleFileItem[] {
-  return parseJsonArray<SimpleFileItem>(value)
 }
 
 export function mergeDetailToItemArray(items: MaterialInspectionItem[], detailList: any[]) {

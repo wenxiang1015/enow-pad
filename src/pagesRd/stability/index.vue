@@ -2,13 +2,14 @@
 import type { Options } from '@/types/common/options'
 import type { TableData } from '@/types/common/tableData'
 import type { Stability } from '@/types/rd/stability'
-import { onLoad, onPullDownRefresh, onUnload } from '@dcloudio/uni-app'
+import { onLoad, onPullDownRefresh, onShow, onUnload } from '@dcloudio/uni-app'
 import { useStabilityPrint } from '@/composables/rd/useStabilityPrint'
 import { useGlobalToast } from '@/composables/useGlobalToast'
+import { useIsLandscape } from '@/composables/useIsLandscape'
 import { ensureBluetoothScanReady } from '@/utils/bluetoothScan'
 import { parseStabilityScanPayload } from '@/utils/rd/stabilityRecord'
-import http from '@/utils/request'
-import { navTo } from '@/utils/tools'
+import http, { forceHideLoading } from '@/utils/request'
+import { formatDateParam, navTo } from '@/utils/tools'
 
 definePage({
   name: 'rdStabilityList',
@@ -19,9 +20,13 @@ definePage({
 })
 
 const toast = useGlobalToast()
+const { isLandscape } = useIsLandscape()
 const { printStabilityLabel } = useStabilityPrint()
 const showSearch = ref(false)
 const showFactoryPicker = ref(false)
+const showSearchDatePicker = ref(false)
+const showSearchEqualDatePicker = ref(false)
+const showSearchStartEqualDatePicker = ref(false)
 const btnLoading = ref(false)
 const total = ref(0)
 const dataArray = reactive<Stability[]>([])
@@ -36,6 +41,13 @@ const queryParams = reactive({
   batchNo: '',
   erpNo: '',
   formulaCode: '',
+  createBy: '',
+  jyUser: '',
+  searchStartEqualDate: '' as string | number,
+  searchDate: '' as string | number,
+  searchEqualDate: '' as string | number,
+  orderByColumn: '' as string,
+  isAsc: '' as string,
 })
 
 const factoryOptions: Options[] = [
@@ -95,16 +107,69 @@ const formatDate = (value?: string) => {
   return String(value).slice(0, 10)
 }
 
+const searchDateText = computed(() => formatDateParam(queryParams.searchDate))
+const searchEqualDateText = computed(() => formatDateParam(queryParams.searchEqualDate))
+const searchStartEqualDateText = computed(() => formatDateParam(queryParams.searchStartEqualDate))
+
+const getTodayPickerValue = () => new Date(new Date().toDateString()).getTime()
+
+const ensureDatePickerDefault = (field: 'searchDate' | 'searchEqualDate' | 'searchStartEqualDate') => {
+  if (queryParams[field] === '' || queryParams[field] == null)
+    queryParams[field] = getTodayPickerValue()
+}
+
+const openSearchDatePicker = () => {
+  ensureDatePickerDefault('searchDate')
+  showSearchDatePicker.value = true
+}
+
+const openSearchEqualDatePicker = () => {
+  ensureDatePickerDefault('searchEqualDate')
+  showSearchEqualDatePicker.value = true
+}
+
+const openSearchStartEqualDatePicker = () => {
+  ensureDatePickerDefault('searchStartEqualDate')
+  showSearchStartEqualDatePicker.value = true
+}
+
 const getList = async () => {
   btnLoading.value = true
   try {
-    const params = { ...queryParams } as Record<string, unknown>
-    if (params.customerName === '')
-      delete params.customerName
-    if (params.id === '' || params.id === null || params.id === undefined)
-      delete params.id
-    else
-      params.id = Number(params.id)
+    const params: Record<string, unknown> = {
+      pageNum: queryParams.pageNum,
+      pageSize: queryParams.pageSize,
+    }
+    if (queryParams.customerName !== '')
+      params.customerName = queryParams.customerName
+    if (queryParams.id !== '' && queryParams.id != null)
+      params.id = Number(queryParams.id)
+    if (queryParams.stabilityCode)
+      params.stabilityCode = queryParams.stabilityCode
+    if (queryParams.labNo)
+      params.labNo = queryParams.labNo
+    if (queryParams.productName)
+      params.productName = queryParams.productName
+    if (queryParams.batchNo)
+      params.batchNo = queryParams.batchNo
+    if (queryParams.erpNo)
+      params.erpNo = queryParams.erpNo
+    if (queryParams.formulaCode)
+      params.formulaCode = queryParams.formulaCode
+    if (queryParams.createBy)
+      params.createBy = queryParams.createBy
+    if (queryParams.jyUser)
+      params.jyUser = queryParams.jyUser
+    if (searchStartEqualDateText.value)
+      params['params[searchStartEqualDate]'] = searchStartEqualDateText.value
+    if (searchDateText.value)
+      params['params[searchDate]'] = searchDateText.value
+    if (searchEqualDateText.value)
+      params['params[searchEqualDate]'] = searchEqualDateText.value
+    if (queryParams.orderByColumn && queryParams.isAsc) {
+      params.orderByColumn = queryParams.orderByColumn
+      params.isAsc = queryParams.isAsc
+    }
     const listRes = await http.get('/rd/stability/listByDept', params) as TableData<Stability>
     dataArray.length = 0
     dataArray.push(...(listRes?.rows || []))
@@ -129,12 +194,66 @@ const resetQuery = async () => {
   queryParams.batchNo = ''
   queryParams.erpNo = ''
   queryParams.formulaCode = ''
+  queryParams.createBy = ''
+  queryParams.jyUser = ''
+  queryParams.searchStartEqualDate = ''
+  queryParams.searchDate = ''
+  queryParams.searchEqualDate = ''
+  queryParams.orderByColumn = ''
+  queryParams.isAsc = ''
   await handleQuery()
+}
+
+const handleSortMethod = async (column: { prop?: string, sortDirection?: 0 | 1 | -1 }) => {
+  const direction = column?.sortDirection ?? 0
+  if (column?.prop && direction === 1) {
+    queryParams.orderByColumn = column.prop
+    queryParams.isAsc = 'ascending'
+  }
+  else if (column?.prop && direction === -1) {
+    queryParams.orderByColumn = column.prop
+    queryParams.isAsc = 'descending'
+  }
+  else {
+    queryParams.orderByColumn = ''
+    queryParams.isAsc = ''
+  }
+  queryParams.pageNum = 1
+  await getList()
 }
 
 const pageChange = async (e: { value: number }) => {
   queryParams.pageNum = e.value
   await getList()
+}
+
+const handleAdd = () => {
+  navTo('/pagesRd/stability/save')
+}
+
+const handleUpdate = (row: Stability) => {
+  if (!row.id) {
+    toast.warning('记录ID缺失')
+    return
+  }
+  navTo(`/pagesRd/stability/save?id=${row.id}`)
+}
+
+const handleDetail = (row: Stability) => {
+  if (!row.id) {
+    toast.warning('记录ID缺失')
+    return
+  }
+  navTo(`/pagesRd/stability/save?id=${row.id}&readonly=1`)
+}
+
+const handleFormulaSpec = (row: Stability) => {
+  if (!row.formulaId) {
+    toast.warning('未关联配方')
+    return
+  }
+  const code = row.formulaCode ? encodeURIComponent(row.formulaCode) : ''
+  navTo(`/pagesRd/stability/formulaSpec?formulaId=${row.formulaId}&formulaCode=${code}`)
 }
 
 const handleRecords = (row: Stability) => {
@@ -175,12 +294,23 @@ const previewQrCode = (url?: string) => {
   })
 }
 
+const scanning = ref(false)
+
 const handleScan = async () => {
+  if (scanning.value)
+    return
+  scanning.value = true
   try {
-    const res = await uni.scanCode({
-      scanType: ['qrCode', 'barCode'],
+    // 稳定性标签是二维码（内容 {"id":xxx} 或纯数字 id）。
+    // 勿开 barCode：EAN 等条码极易误识别短数字，导致未对准就跳转。
+    const raw = await new Promise<string>((resolve, reject) => {
+      uni.scanCode({
+        onlyFromCamera: true,
+        scanType: ['qrCode'],
+        success: (res) => resolve(String(res?.result || '').trim()),
+        fail: reject,
+      })
     })
-    const raw = (res?.result || '').trim()
     if (!raw) {
       toast.error('未识别到二维码内容')
       return
@@ -198,6 +328,9 @@ const handleScan = async () => {
       return
     toast.error('扫码失败')
   }
+  finally {
+    scanning.value = false
+  }
 }
 
 onLoad(async () => {
@@ -205,8 +338,17 @@ onLoad(async () => {
   await getList()
 })
 
+onShow(() => {
+  forceHideLoading()
+  showFactoryPicker.value = false
+  showSearchDatePicker.value = false
+  showSearchEqualDatePicker.value = false
+  showSearchStartEqualDatePicker.value = false
+})
+
 onUnload(() => {
   uni.$off('refreshRdStability')
+  forceHideLoading()
 })
 
 onPullDownRefresh(async () => {
@@ -217,8 +359,33 @@ onPullDownRefresh(async () => {
 
 <template>
   <view class="page-rd-stability">
+    <wd-select-picker
+      v-model="queryParams.customerName"
+      v-model:visible="showFactoryPicker"
+      type="radio"
+      :columns="factoryOptions"
+    />
+    <wd-datetime-picker
+      v-model="queryParams.searchStartEqualDate"
+      v-model:visible="showSearchStartEqualDatePicker"
+      type="date"
+    />
+    <wd-datetime-picker
+      v-model="queryParams.searchDate"
+      v-model:visible="showSearchDatePicker"
+      type="date"
+    />
+    <wd-datetime-picker
+      v-model="queryParams.searchEqualDate"
+      v-model:visible="showSearchEqualDatePicker"
+      type="date"
+    />
+
     <view class="toolbar">
       <view class="toolbar-left">
+        <wd-button size="small" type="primary" @click="handleAdd">
+          新增
+        </wd-button>
         <wd-button size="small" plain @click="showSearch = !showSearch">
           {{ showSearch ? '收起筛选' : '展开筛选' }}
         </wd-button>
@@ -234,35 +401,62 @@ onPullDownRefresh(async () => {
       </wd-button>
     </view>
 
-    <wd-form v-if="showSearch" :model="queryParams" :title-width="100">
-      <wd-form-item title="编号">
-        <wd-input v-model="queryParams.id" type="number" clearable />
-      </wd-form-item>
-      <wd-form-item
-        title="工厂"
-        :value="optionLabel(factoryOptions, queryParams.customerName)"
-        is-link
-        @click="showFactoryPicker = true"
-      />
-      <wd-form-item title="稳定性编码">
-        <wd-input v-model="queryParams.stabilityCode" clearable />
-      </wd-form-item>
-      <wd-form-item title="实验室编码">
-        <wd-input v-model="queryParams.labNo" clearable />
-      </wd-form-item>
-      <wd-form-item title="产品名称">
-        <wd-input v-model="queryParams.productName" clearable />
-      </wd-form-item>
-      <wd-form-item title="批号">
-        <wd-input v-model="queryParams.batchNo" clearable />
-      </wd-form-item>
-      <wd-form-item title="关联配方">
-        <wd-input v-model="queryParams.formulaCode" clearable />
-      </wd-form-item>
-      <wd-form-item title="erp编码">
-        <wd-input v-model="queryParams.erpNo" clearable />
-      </wd-form-item>
-      <view class="filter-actions">
+    <wd-form v-if="showSearch" class="search-form" :model="queryParams" :title-width="90">
+      <view class="search-form__grid" :class="{ 'is-landscape': isLandscape }">
+        <wd-form-item title="编号">
+          <wd-input v-model="queryParams.id" type="number" clearable />
+        </wd-form-item>
+        <wd-form-item
+          title="工厂"
+          :value="optionLabel(factoryOptions, queryParams.customerName)"
+          is-link
+          @click="showFactoryPicker = true"
+        />
+        <wd-form-item title="稳定性编码">
+          <wd-input v-model="queryParams.stabilityCode" clearable />
+        </wd-form-item>
+        <wd-form-item title="实验室编码">
+          <wd-input v-model="queryParams.labNo" clearable />
+        </wd-form-item>
+        <wd-form-item title="产品名称">
+          <wd-input v-model="queryParams.productName" clearable />
+        </wd-form-item>
+        <wd-form-item title="批号">
+          <wd-input v-model="queryParams.batchNo" clearable />
+        </wd-form-item>
+        <wd-form-item title="关联配方">
+          <wd-input v-model="queryParams.formulaCode" clearable />
+        </wd-form-item>
+        <wd-form-item title="erp编码">
+          <wd-input v-model="queryParams.erpNo" clearable />
+        </wd-form-item>
+
+        <wd-form-item
+          title="下次日期大于"
+          is-link
+          :value="searchDateText"
+          @click="openSearchDatePicker"
+        />
+        <wd-form-item
+          title="下次日期等于"
+          is-link
+          :value="searchEqualDateText"
+          @click="openSearchEqualDatePicker"
+        />
+        <wd-form-item title="创建人">
+          <wd-input v-model="queryParams.createBy" clearable />
+        </wd-form-item>
+        <wd-form-item title="检验员">
+          <wd-input v-model="queryParams.jyUser" clearable />
+        </wd-form-item>
+        <wd-form-item
+          title="开始日期"
+          is-link
+          :value="searchStartEqualDateText"
+          @click="openSearchStartEqualDatePicker"
+        />
+      </view>
+      <view class="search-form__actions">
         <wd-button size="small" @click="resetQuery">
           重置
         </wd-button>
@@ -272,8 +466,14 @@ onPullDownRefresh(async () => {
       </view>
     </wd-form>
 
-    <AppTable :data="dataArray">
-      <wd-table-column prop="id" label="编号" align="center" :width="80" />
+    <AppTable :data="dataArray" @sort-method="handleSortMethod">
+      <wd-table-column prop="id" label="编号" align="center" :width="80">
+        <template #value="{ row }">
+          <text class="id-link" @click.stop="handleDetail(row)">
+            {{ row.id }}
+          </text>
+        </template>
+      </wd-table-column>
       <wd-table-column prop="qrCode" label="二维码" align="center" :width="80">
         <template #value="{ row }">
           <image
@@ -296,7 +496,20 @@ onPullDownRefresh(async () => {
       <wd-table-column prop="projectNo" label="项目编号" align="center" :width="120" />
       <wd-table-column prop="labNo" label="实验室编码" align="center" :width="240" />
       <wd-table-column prop="productName" label="产品名称" :width="360" />
-      <wd-table-column prop="formulaCode" label="关联配方" align="center" :width="120" />
+      <wd-table-column prop="formulaCode" label="关联配方" align="center" :width="120">
+        <template #value="{ row }">
+          <text
+            v-if="row.formulaCode"
+            class="id-link"
+            @click.stop="handleFormulaSpec(row)"
+          >
+            {{ row.formulaCode }}
+          </text>
+          <text v-else>
+            -
+          </text>
+        </template>
+      </wd-table-column>
       <wd-table-column prop="standardType" label="标准类型" align="center" :width="100">
         <template #value="{ row }">
           {{ optionLabel(standardTypeOptions, row.standardType) }}
@@ -348,9 +561,9 @@ onPullDownRefresh(async () => {
           {{ optionLabel(stabilityStatusOptions, row.stabilityStatus) }}
         </template>
       </wd-table-column>
-      <wd-table-column prop="songyangren" label="送样人" align="center" :width="100" />
+      <wd-table-column prop="createBy" label="创建人" align="center" :width="100" />
       <wd-table-column prop="jyUser" label="检验员" align="center" :width="100" />
-      <wd-table-column prop="startTime" label="开始时间" align="center" :width="120">
+      <wd-table-column prop="startTime" label="开始时间" align="center" :width="120" sortable>
         <template #value="{ row }">
           {{ formatDate(row.startTime) }}
         </template>
@@ -360,23 +573,27 @@ onPullDownRefresh(async () => {
           {{ formatDate(row.endTime) }}
         </template>
       </wd-table-column>
+      <wd-table-column prop="nextDate" label="下次测试日期" align="center" :width="150" sortable />
       <wd-table-column prop="conclusion" label="结论" align="center" :width="120">
         <template #value="{ row }">
           {{ optionLabel(conclusionOptions, row.conclusion) }}
         </template>
       </wd-table-column>
-      <wd-table-column prop="createdTime" label="创建时间" align="center" :width="120">
+      <wd-table-column prop="createdTime" label="创建时间" align="center" :width="120" sortable>
         <template #value="{ row }">
           {{ formatDate(row.createdTime) }}
         </template>
       </wd-table-column>
-      <AppTableActionsColumn :width="120">
+      <AppTableActionsColumn :width="160">
         <template #default="{ row }">
           <view class="row-actions">
+            <view @click="handleUpdate(row)">
+              <wd-icon name="edit" color="var(--wot-text-secondary)" />
+            </view>
             <view @click="handlePrint(row)">
               <wd-icon name="printer" color="var(--wot-text-secondary)" />
             </view>
-            <view v-if="row.recordArray" @click="handleRecords(row)">
+            <view @click="handleRecords(row)">
               <wd-icon name="ordered-list" color="var(--wot-text-secondary)" />
             </view>
           </view>
@@ -388,13 +605,6 @@ onPullDownRefresh(async () => {
       v-model="queryParams.pageNum"
       :total="total"
       @change="pageChange"
-    />
-
-    <wd-select-picker
-      v-model="queryParams.customerName"
-      v-model:visible="showFactoryPicker"
-      type="radio"
-      :columns="factoryOptions"
     />
   </view>
 </template>
@@ -425,12 +635,6 @@ onPullDownRefresh(async () => {
   padding: 4px;
 }
 
-.filter-actions {
-  display: flex;
-  gap: 8px;
-  padding: 8px 0 12px;
-}
-
 .row-actions {
   display: flex;
   align-items: center;
@@ -441,6 +645,10 @@ onPullDownRefresh(async () => {
 .qr-thumb {
   width: 50px;
   height: 50px;
+}
+
+.id-link {
+  color: var(--wot-color-theme, #4d80f0);
 }
 
 .text-yes {

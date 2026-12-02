@@ -5,17 +5,19 @@ import type { EquipmentExceptionRecord } from '@/types/production/equipmentExcep
 import { onLoad, onPullDownRefresh, onUnload } from '@dcloudio/uni-app'
 import dayjs from 'dayjs'
 import { useGlobalToast } from '@/composables/useGlobalToast'
+import { useIsLandscape } from '@/composables/useIsLandscape'
 import http from '@/utils/request'
 
 definePage({
   name: 'equipmentExceptionIndex',
   style: {
-    navigationBarTitleText: '设备异常记录',
+    navigationBarTitleText: '异常记录',
     enablePullDownRefresh: true,
   },
 })
 
 const toast = useGlobalToast()
+const { isLandscape } = useIsLandscape()
 const btnLoading = ref(false)
 const showSearch = ref(false)
 const total = ref(0)
@@ -84,23 +86,12 @@ const navigateToSave = (row: EquipmentExceptionRecord) => {
   })
 }
 
-const navigateToEvaluate = (row: EquipmentExceptionRecord) => {
-  if (!row?.id)
-    return
-  uni.navigateTo({
-    url: `/pagesProd/equipmentException/evaluate?id=${row.id}`,
-    success: (res) => {
-      res.eventChannel.emit('init', row.id)
-    },
-  })
-}
-
 const handleDelete = async (row: EquipmentExceptionRecord) => {
   if (!row.id)
     return
   const modalRes = await uni.showModal({
     title: '提示',
-    content: `是否确认删除设备异常记录编号为"${row.id}"的数据项？`,
+    content: `是否确认删除异常记录编号为"${row.id}"的数据项？`,
   })
   if (!modalRes.confirm)
     return
@@ -148,29 +139,31 @@ onPullDownRefresh(handleRefresh)
     </wd-button>
   </view>
 
-  <wd-form v-if="showSearch" :model="queryParams" :title-width="110">
-    <wd-form-item title="生产批">
-      <wd-input v-model="queryParams.lotNo" placeholder="请输入生产批" />
-    </wd-form-item>
-    <wd-form-item title="批号">
-      <wd-input v-model="queryParams.batchNumber" placeholder="请输入批号" />
-    </wd-form-item>
-    <wd-form-item title="品号">
-      <wd-input v-model="queryParams.itemCode" placeholder="请输入品号" />
-    </wd-form-item>
-    <wd-form-item title="品名">
-      <wd-input v-model="queryParams.itemName" placeholder="请输入品名" />
-    </wd-form-item>
-    <wd-form-item title="设备编号">
-      <wd-input v-model="queryParams.equipmentNo" placeholder="请输入设备编号" />
-    </wd-form-item>
-    <wd-form-item title="提报人">
-      <wd-input v-model="queryParams.submitter" placeholder="请输入提报人" />
-    </wd-form-item>
-    <wd-form-item title="异常描述">
-      <wd-input v-model="queryParams.abnormalReason" placeholder="请输入异常描述" />
-    </wd-form-item>
-    <view class="search-actions">
+  <wd-form v-if="showSearch" class="search-form" :model="queryParams" :title-width="110">
+    <view class="search-form__grid" :class="{ 'is-landscape': isLandscape }">
+      <wd-form-item title="生产批">
+        <wd-input v-model="queryParams.lotNo" placeholder="请输入生产批" />
+      </wd-form-item>
+      <wd-form-item title="批号">
+        <wd-input v-model="queryParams.batchNumber" placeholder="请输入批号" />
+      </wd-form-item>
+      <wd-form-item title="品号">
+        <wd-input v-model="queryParams.itemCode" placeholder="请输入品号" />
+      </wd-form-item>
+      <wd-form-item title="品名">
+        <wd-input v-model="queryParams.itemName" placeholder="请输入品名" />
+      </wd-form-item>
+      <wd-form-item title="设备编号">
+        <wd-input v-model="queryParams.equipmentNo" placeholder="请输入设备编号" />
+      </wd-form-item>
+      <wd-form-item title="提报人">
+        <wd-input v-model="queryParams.submitter" placeholder="请输入提报人" />
+      </wd-form-item>
+      <wd-form-item title="异常描述">
+        <wd-input v-model="queryParams.abnormalReason" placeholder="请输入异常描述" />
+      </wd-form-item>
+    </view>
+    <view class="search-form__actions">
       <wd-button size="small" plain @click="resetQuery">
         重置
       </wd-button>
@@ -201,13 +194,10 @@ onPullDownRefresh(handleRefresh)
     </wd-table-column>
     <wd-table-column prop="evaluation" label="评价" align="center" :width="100" />
     <wd-table-column prop="remark" label="评语" align="left" :width="160" />
-    <wd-table-column prop="id" label="操作" align="center" :width="240">
+    <wd-table-column prop="id" label="操作" align="center" :width="160">
       <template #value="{ row }">
         <wd-button size="small" @click="navigateToSave(row)">
           修改
-        </wd-button>
-        <wd-button size="small" @click="navigateToEvaluate(row)">
-          评价
         </wd-button>
         <wd-button size="small" custom-class="delete-btn" @click="handleDelete(row)">
           删除
@@ -226,12 +216,5 @@ onPullDownRefresh(handleRefresh)
   justify-content: space-between;
   gap: 10rpx;
   margin-bottom: 20rpx;
-}
-
-.search-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10rpx;
-  padding: 0 24rpx 20rpx;
 }
 </style>

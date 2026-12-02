@@ -5,6 +5,7 @@ import type { WeightLog } from '@/types/production/weightLog'
 import { onLoad, onPullDownRefresh, onUnload } from '@dcloudio/uni-app'
 import dayjs from 'dayjs'
 import { useGlobalToast } from '@/composables/useGlobalToast'
+import { useIsLandscape } from '@/composables/useIsLandscape'
 import http from '@/utils/request'
 
 definePage({
@@ -16,6 +17,7 @@ definePage({
 })
 
 const toast = useGlobalToast()
+const { isLandscape } = useIsLandscape()
 const btnLoading = ref(false)
 const showSearch = ref(false)
 const total = ref(0)
@@ -127,14 +129,16 @@ onPullDownRefresh(handleRefresh)
     </wd-button>
   </view>
 
-  <wd-form v-if="showSearch" :model="queryParams" :title-width="110">
-    <wd-form-item title="码码编号">
-      <wd-input v-model="queryParams.weightNo" placeholder="请输入码码编号" />
-    </wd-form-item>
-    <wd-form-item title="结论">
-      <wd-input v-model="queryParams.conclusion" placeholder="请输入结论" />
-    </wd-form-item>
-    <view class="search-actions">
+  <wd-form v-if="showSearch" class="search-form" :model="queryParams" :title-width="110">
+    <view class="search-form__grid" :class="{ 'is-landscape': isLandscape }">
+      <wd-form-item title="码码编号">
+        <wd-input v-model="queryParams.weightNo" placeholder="请输入码码编号" />
+      </wd-form-item>
+      <wd-form-item title="结论">
+        <wd-input v-model="queryParams.conclusion" placeholder="请输入结论" />
+      </wd-form-item>
+    </view>
+    <view class="search-form__actions">
       <wd-button size="small" plain @click="resetQuery">
         重置
       </wd-button>
@@ -177,12 +181,5 @@ onPullDownRefresh(handleRefresh)
   justify-content: space-between;
   gap: 10rpx;
   margin-bottom: 20rpx;
-}
-
-.search-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10rpx;
-  padding: 0 24rpx 20rpx;
 }
 </style>

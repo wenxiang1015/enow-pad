@@ -15,7 +15,7 @@ function buildThemeVars(color: ThemeColorOption) {
 export const useManualThemeStore = defineStore('manualTheme', {
   state: (): ThemeState => ({
     theme: 'light',
-    followSystem: true, // 是否跟随系统主题
+    followSystem: false, // 默认浅色，不跟随系统深色
     hasUserSet: false, // 用户是否手动设置过主题
     currentThemeColor: themeColorOptions[0],
     themeVars: buildThemeVars(themeColorOptions[0]),
@@ -107,28 +107,23 @@ export const useManualThemeStore = defineStore('manualTheme', {
      * 初始化主题
      */
     initTheme() {
-      // 如果用户已手动设置且不跟随系统，保持当前主题
+      // 用户手动选过暗黑或浅色时，保持该选择
       if (this.hasUserSet && !this.followSystem) {
-        console.log('使用用户设置的主题:', this.theme)
         this.setNavigationBarColor()
         return
       }
 
-      // 获取系统主题
-      const systemTheme = this.getSystemTheme()
-
-      // 如果是首次启动或跟随系统，使用系统主题
-      if (!this.hasUserSet || this.followSystem) {
-        this.theme = systemTheme
-        if (!this.hasUserSet) {
-          this.followSystem = true
-          console.log('首次启动，使用系统主题:', this.theme)
-        }
-        else {
-          console.log('跟随系统主题:', this.theme)
-        }
+      // 未手动选择时固定浅色。之前跟随系统写入的深色也会在下次启动时回到浅色
+      if (!this.hasUserSet) {
+        this.theme = 'light'
+        this.followSystem = false
+        this.setNavigationBarColor()
+        return
       }
 
+      if (this.followSystem) {
+        this.theme = this.getSystemTheme()
+      }
       this.setNavigationBarColor()
     },
   },

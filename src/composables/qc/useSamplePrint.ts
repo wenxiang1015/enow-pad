@@ -96,15 +96,23 @@ function buildData(
   supplierCode?: string,
   row?: InspectionArrayItem,
 ): SamplePrintLabelPage {
-  const lyTypeText = label === '留样' && ['101', '102'].includes(o.mb005 || '') ? getRowLyTypeText(row) : ''
-  const unitText = ['101', '102', '104'].includes(o.mb005 || '') ? 'pcs' : 'g'
-  const flagText = `${o.gjFlag === 1 ? '(关键原料)' : ''}${o.gzFlag === 1 ? '(贵重原料)' : ''}`
-  const itemNameFontSize = ['105', '104', '107', '108', '109'].includes(o.mb005 || '') ? 2.4 : 2
+  const mb005 = o.mb005 || ''
+  /** 裸装品保持原布局（含 mes批 + 取样人右对齐） */
+  const isNaked = mb005 === '102'
+  const lyTypeText = label === '留样' && ['101', '102'].includes(mb005) ? getRowLyTypeText(row) : ''
+  const unitText = ['101', '102', '104'].includes(mb005) ? 'pcs' : 'g'
+  const showGjFlag = ['105', '108'].includes(mb005) || o.gjFlag === 1
+  const gjFlagText = showGjFlag
+    ? `(关键原料 ${o.gjFlag === 1 ? '☑' : '□'}是 ${o.gjFlag === 1 ? '□' : '☑'}否)`
+    : ''
+  const flagText = `${gjFlagText}${o.gzFlag === 1 ? '(贵重原料)' : ''}`
+  const itemNameFontSize = ['105', '104', '107', '108', '109'].includes(mb005) ? 2.4 : 2
+  const samplerText = `取样人/日期:${o.createBy}/${dayjs(o.createTime).format('YYYY-MM-DD')}`
 
   const elements: SamplePrintLabelElement[] = [
     imageElement(qrImageBase64, 1, 1, 15, 15),
     textElement(
-      `${getOptionsLabel(mb005Options, o.mb005 || '')}标签(质量专用)`,
+      `${getOptionsLabel(mb005Options, mb005)}标签(质量专用)`,
       17,
       2,
       52,
@@ -121,7 +129,7 @@ function buildData(
       2.4,
     ),
     textElement(
-      `${o.itemName}${o.spec ? `(${o.spec})` : ''}`,
+      `品名/规格:${o.itemName}${o.spec ? `(${o.spec})` : ''}`,
       1,
       16,
       68,
@@ -134,31 +142,26 @@ function buildData(
     textElement(`批号:${o.lotCode}`, 1, 30, 28, 3.5, 2.4),
     textElement(`有效期:${o.ineffectiveDate || ''}`, 1, 35, 28, 3.5, 2.4),
     textElement(
-      `${o.createBy}/${dayjs(o.createTime).format('YYYY-MM-DD')}`,
-      35,
-      40,
-      34,
-      3.5,
-      2.4,
-    ),
-    textElement(
-      `储存条件:${o.ccTj || ''}${lyTypeText ? `   ${lyTypeText}` : ''}`,
+      `储存条件:${o.ccTj || ''}`,
       1,
-      45,
+      lyTypeText ? 42 : 45,
       68,
-      4,
+      lyTypeText ? 3.5 : 4,
       2.2,
     ),
   ]
+  if (lyTypeText) {
+    elements.push(textElement(lyTypeText, 1, 46, 68, 3.5, 2.4, 1))
+  }
 
   if (o.docNo) {
-    elements.push(textElement(`${preSampleLabel(o.mb005)}单号:${o.docNo}`, 30, 25, 39, 3.5, 2.4))
+    elements.push(textElement(`${preSampleLabel(mb005)}单号:${o.docNo}`, 30, 25, 39, 3.5, 2.4))
   }
   if (o.arrivedNums) {
-    const batchUnit = ['103', '105', '108'].includes(o.mb005 || '') ? 'kg' : ''
-    elements.push(textElement(`批量:${o.arrivedNums}${batchUnit}`, 40, 30, 29, 3.5, 2.4))
+    const batchUnit = ['103', '105', '108'].includes(mb005) ? 'kg' : ''
+    elements.push(textElement(`批量:${o.arrivedNums}${batchUnit}`, 30, 30, 39, 3.5, 2.4))
   }
-  if (['101', '102', '103'].includes(o.mb005 || '')) {
+  if (['101', '102', '103'].includes(mb005)) {
     elements.push(textElement(
       `生产企业:${getOptionsLabel(factoryOptions, o.factory || '')}`,
       30,
@@ -167,15 +170,22 @@ function buildData(
       3.5,
       2.4,
     ))
+  }
+  // 原料/预制原料：文案改为生产商，取值仍为供应商编码
+  if (['105', '108'].includes(mb005) && supplierCode) {
+    elements.push(textElement(`生产商:${supplierCode}`, 30, 35, 39, 3.5, 2.2))
+  }
+
+  const samplerY = lyTypeText ? 38 : 40
+  if (isNaked) {
     if (o.lotNo) {
-      elements.push(textElement(`mes批:${o.lotNo}`, 1, 40, 28, 3.5, 2.1))
+      elements.push(textElement(`mes批:${o.lotNo}`, 1, samplerY, 28, 3.5, 2.1))
     }
+    elements.push(textElement(samplerText, 35, samplerY, 34, 3.5, 2.4))
   }
   else {
-    elements.push(textElement(`订单号:${o.orderNo}`, 1, 40, 28, 3.5, 2))
-  }
-  if (['105', '108'].includes(o.mb005 || '') && supplierCode) {
-    elements.push(textElement(`供应商:${supplierCode}`, 30, 35, 39, 3.5, 2.2))
+    // 去掉订单号/mes号后，取样人左对齐
+    elements.push(textElement(samplerText, 1, samplerY, 68, 3.5, 2.4))
   }
 
   return buildPage(elements)
@@ -205,7 +215,7 @@ function buildQyData(o: QcSample): SamplePrintLabelPage {
       3,
     ),
     textElement(
-      `${o.createBy}/${dayjs(o.createTime).format('YYYY-MM-DD')}`,
+      `取样人/日期:${o.createBy}/${dayjs(o.createTime).format('YYYY-MM-DD')}`,
       30,
       45,
       39,

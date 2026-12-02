@@ -1,8 +1,12 @@
 export interface User {
   userId?: number
   avatar?: string
+  /** 电子签名（阿里云图片地址） */
+  signature?: string
   userName?: string
   nickName?: string
+  /** 工号 */
+  userCode?: string
   phonenumber?: string
   email?: string
   sex?: string

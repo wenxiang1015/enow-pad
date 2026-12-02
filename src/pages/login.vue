@@ -417,6 +417,7 @@ onUnmounted(() => {
   position: relative;
   overflow: hidden;
   background: #eef3fb;
+  color-scheme: light;
   touch-action: manipulation;
 }
 
@@ -524,6 +525,7 @@ onUnmounted(() => {
   border-radius: 999px !important;
   background: #ffffff !important;
   box-shadow: 0 6px 16px rgba(90, 110, 150, 0.08);
+  color-scheme: light;
 }
 
 :deep(.login-field .wd-input__inner),
@@ -532,8 +534,20 @@ onUnmounted(() => {
   background: transparent !important;
 }
 
-:deep(.login-field .wd-input__placeholder) {
+:deep(.login-field .wd-input__inner),
+:deep(.login-field .uni-input-input) {
+  color: #2b3d66 !important;
+  caret-color: #2b3d66;
+}
+
+:deep(.login-field .uni-input-input) {
+  -webkit-text-fill-color: #2b3d66 !important;
+}
+
+:deep(.login-field .wd-input__placeholder),
+:deep(.login-field .uni-input-placeholder) {
   color: #b7c0cf !important;
+  -webkit-text-fill-color: #b7c0cf;
 }
 
 :deep(.login-submit) {

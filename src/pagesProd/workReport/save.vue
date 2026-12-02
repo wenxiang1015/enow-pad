@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ApiResult } from '@/types/common/apiResult'
-import type { ProductionProcessVerification } from '@/types/production/processVerification'
+import type { MesLotDayLine } from '@/types/production/mesLotDayLine'
 import type { WorkReportForm } from '@/types/production/workReportForm'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
 import { useGlobalLoading } from '@/composables/useGlobalLoading'
@@ -31,7 +31,7 @@ const form = reactive<WorkReportForm>({
   equipmentNo: '',
   lotNo: '',
   lotId: undefined,
-  verificationId: undefined,
+  lotDayId: undefined,
   itemCode: '',
   itemName: '',
   batchNumber: '',
@@ -138,19 +138,19 @@ const durationDisplay = computed(() => {
   return formatDurationHoursDecimal(effectiveWorkHours(start, now))
 })
 
-const applyVerificationContext = async (item: ProductionProcessVerification) => {
+const applyDayLineContext = async (item: MesLotDayLine) => {
   if (!item?.id)
     return
   const nickName = String(authStore.user?.nickName ?? '').trim()
   Object.assign(form, {
     id: undefined,
-    equipmentNo: item.equipmentNo || '',
+    equipmentNo: item.lineNo || '',
     lotNo: item.lotNo || '',
     lotId: item.lotId,
-    verificationId: item.id,
-    itemCode: item.itemCode || '',
-    itemName: item.itemName || '',
-    batchNumber: item.batchNumber || '',
+    lotDayId: item.id,
+    itemCode: item.productNo || '',
+    itemName: item.productName || '',
+    batchNumber: item.lotCode || '',
     workerReport: nickName,
     reportedQuantity: '',
     productionDuration: '',
@@ -187,18 +187,18 @@ const loadRecordById = async (id: number) => {
   }
 }
 
-const loadVerificationById = async (id: number) => {
+const loadDayLineById = async (id: number) => {
   loading.loading('加载中...')
   try {
-    const res = await http.get<ApiResult<ProductionProcessVerification>>(`/production/verification/${id}`)
+    const res = await http.get<ApiResult<MesLotDayLine>>(`/production/mesLotDayLine/${id}`)
     if (res.code === 200 && res.data)
-      await applyVerificationContext(res.data)
+      await applyDayLineContext(res.data)
     else
-      toast.error(res.msg || '加载生产过程信息失败')
+      toast.error(res.msg || '加载线长报工信息失败')
   }
   catch (err) {
-    console.error('[workReport save] load verification failed', err)
-    toast.error('加载生产过程信息失败')
+    console.error('[workReport save] load day line failed', err)
+    toast.error('加载线长报工信息失败')
   }
   finally {
     loading.close()
@@ -247,8 +247,8 @@ const submitForm = async () => {
 
     const nowMs = Date.now()
     const metrics = computeMetrics(nowMs)
-    if (!Number.isFinite(metrics.startMs) || !metrics.startStr || !form.verificationId) {
-      toast.error('未找到检验确认记录，无法报工')
+    if (!Number.isFinite(metrics.startMs) || !metrics.startStr || !form.lotDayId) {
+      toast.error('未找到线长报工记录，无法报工')
       return
     }
     if (!Number.isFinite(metrics.effProdHours) || metrics.effProdHours <= 0) {
@@ -262,7 +262,7 @@ const submitForm = async () => {
       itemCode: form.itemCode,
       itemName: form.itemName,
       lotId: form.lotId,
-      verificationId: form.verificationId,
+      lotDayId: form.lotDayId,
       batchNumber: form.batchNumber,
       workerReport: nickName,
       reportedQuantity: n,
@@ -292,9 +292,9 @@ onLoad((options) => {
     return
   }
   
-  const verificationId = resolvePageQueryParam(options as Record<string, unknown>, 'verificationId')
-  if (verificationId)
-    void loadVerificationById(verificationId)
+  const lotDayId = resolvePageQueryParam(options as Record<string, unknown>, 'lotDayId')
+  if (lotDayId)
+    void loadDayLineById(lotDayId)
 })
 
 onUnload(() => {

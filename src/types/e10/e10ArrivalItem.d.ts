@@ -14,6 +14,11 @@ export interface E10ArrivalItem {
   orderNo?: string
   createBy?: string
   createTime?: string
+  createDate?: string
+  approveStatus?: string
+  approveBy?: string
+  approveDate?: string
+  issueComment?: string
   factory?: string
   warehouseName?: string
   binCode?: string

@@ -98,6 +98,8 @@ export const alovaInstance = createAlova({
   timeout: 30000,
   // 设置为null即可全局关闭全部请求缓存
   cacheFor: null,
+  // App WebView 对 console.groupCollapsed 等支持不完整，关闭命中缓存日志避免干扰
+  cacheLogger: null,
 })
 
 export default alovaInstance

@@ -5,6 +5,7 @@ import type { QcArrived } from '@/types/qc/arrived'
 import { onLoad, onPullDownRefresh, onUnload } from '@dcloudio/uni-app'
 import { useSamplePrint } from '@/composables/qc/useSamplePrint'
 import { useGlobalToast } from '@/composables/useGlobalToast'
+import { useIsLandscape } from '@/composables/useIsLandscape'
 import { ensureBluetoothScanReady } from '@/utils/bluetoothScan'
 import http from '@/utils/request'
 import { getOptionsLabel, hasPerms, navTo } from '@/utils/tools'
@@ -18,6 +19,7 @@ definePage({
 })
 
 const toast = useGlobalToast()
+const { isLandscape } = useIsLandscape()
 const { ensurePrinterConnected } = useSamplePrint()
 
 const showSearch = ref(false)
@@ -165,26 +167,28 @@ onPullDownRefresh(async () => {
       </wd-button>
     </view>
 
-    <wd-form v-if="showSearch" :model="queryParams" :title-width="100">
-      <wd-form-item
-        title="物料类型"
-        :value="getOptionsLabel(mb005Options, queryParams.mb005)"
-        is-link
-        @click="showMb005Picker = true"
-      />
-      <wd-form-item title="品号">
-        <wd-input v-model="queryParams.itemCode" />
-      </wd-form-item>
-      <wd-form-item title="品名">
-        <wd-input v-model="queryParams.itemName" />
-      </wd-form-item>
-      <wd-form-item title="到货编号">
-        <wd-input v-model="queryParams.id" type="number" />
-      </wd-form-item>
-      <wd-form-item title="批次">
-        <wd-input v-model="queryParams.lotCode" />
-      </wd-form-item>
-      <view class="filter-actions">
+    <wd-form v-if="showSearch" class="search-form" :model="queryParams" :title-width="100">
+      <view class="search-form__grid" :class="{ 'is-landscape': isLandscape }">
+        <wd-form-item
+          title="物料类型"
+          :value="getOptionsLabel(mb005Options, queryParams.mb005)"
+          is-link
+          @click="showMb005Picker = true"
+        />
+        <wd-form-item title="品号">
+          <wd-input v-model="queryParams.itemCode" />
+        </wd-form-item>
+        <wd-form-item title="品名">
+          <wd-input v-model="queryParams.itemName" />
+        </wd-form-item>
+        <wd-form-item title="到货编号">
+          <wd-input v-model="queryParams.id" type="number" />
+        </wd-form-item>
+        <wd-form-item title="批次">
+          <wd-input v-model="queryParams.lotCode" />
+        </wd-form-item>
+      </view>
+      <view class="search-form__actions">
         <wd-button size="small" @click="resetQuery">
           重置
         </wd-button>
@@ -258,11 +262,5 @@ onPullDownRefresh(async () => {
   flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 12px;
-}
-
-.filter-actions {
-  display: flex;
-  gap: 8px;
-  padding: 8px 0 12px;
 }
 </style>

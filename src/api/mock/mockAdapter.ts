@@ -24,6 +24,10 @@ const allMocks = [
   userMocks,
 ]
 
+// App WebView 通常没有 console.table；@alova/mock 默认日志会调用它并在 onLoad 中抛错
+const canUseMockTableLogger = typeof console?.table === 'function'
+const enableMock = import.meta.env.VITE_ENABLE_MOCK === 'true'
+
 // 创建mock适配器
 const mockAdapter = createAlovaMockAdapter(allMocks, {
   // 使用uniapp请求适配器处理非mock请求
@@ -33,13 +37,13 @@ const mockAdapter = createAlovaMockAdapter(allMocks, {
   onMockResponse: uniappMockResponse,
 
   // 默认关闭 Mock，走真实接口；需要演示时再设 VITE_ENABLE_MOCK=true
-  enable: import.meta.env.VITE_ENABLE_MOCK === 'true',
+  enable: enableMock,
 
   // 添加延迟以模拟网络延迟 (200-600ms)
   delay: Math.random() * 400 + 200,
 
-  // 在开发环境下打印mock请求日志
-  mockRequestLogger: import.meta.env.MODE === 'development',
+  // 仅在开启 Mock 且运行环境支持 console.table 时打印（避免 App 端 TypeError: cole.table is not a function）
+  mockRequestLogger: enableMock && import.meta.env.MODE === 'development' && canUseMockTableLogger,
   // 路径匹配模式 - 使用完整路径匹配
   matchMode: 'pathname',
 })

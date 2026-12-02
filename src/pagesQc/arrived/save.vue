@@ -184,7 +184,7 @@ const lotNoChange = async () => {
     form.moNo = `${arr[0]}-${arr[1]}`
   }
   if (!form.factory) {
-    const res = await http.get(`/production/mesLot/getByLotNo/${form.lotNo}`) as ApiResult<any>
+    const res = await http.get(`/production/mesLotActual/getByLotNo/${form.lotNo}`) as ApiResult<any>
     if (res.code === 200 && res.data) {
       form.factory = res.data.factory === 'COMPANY_YN' ? '0' : '1'
     }
@@ -583,7 +583,7 @@ onUnload(() => {
           </text>
           <wd-input v-model="form.lotCode" placeholder="请输入批号">
             <template #suffix>
-              <wd-icon name="search" @click="initData" />
+              <wd-icon name="search-line" color="var(--wot-color-theme, #4d80f0)" @click="initData" />
             </template>
           </wd-input>
         </view>
@@ -683,7 +683,7 @@ onUnload(() => {
         <wd-form-item v-if="!form.lotCode || addFlag" title="品号" prop="itemCode">
           <wd-input v-model="form.itemCode">
             <template #suffix>
-              <wd-icon name="search-line" @click="searchItem" />
+              <wd-icon name="search-line" color="var(--wot-color-theme, #4d80f0)" @click="searchItem" />
             </template>
           </wd-input>
         </wd-form-item>
@@ -891,6 +891,12 @@ onUnload(() => {
     color: var(--wot-text-main);
     word-break: break-all;
     line-height: 1.5;
+  }
+
+  // 与下方 wd-form-item 内输入框一致：占满剩余宽度，suffix 图标靠右
+  :deep(.wd-input) {
+    flex: 1;
+    width: 0;
   }
 }
 

@@ -130,6 +130,38 @@ const bcRows = computed(() => props.bcArray || [])
       </view>
       <view class="meta-item">
         <text class="meta-label">
+          实验室编码
+        </text>
+        <text class="meta-value">
+          {{ form.labCode || '-' }}
+        </text>
+      </view>
+      <view class="meta-item">
+        <text class="meta-label">
+          产品名称
+        </text>
+        <text class="meta-value">
+          {{ form.productName || '-' }}
+        </text>
+      </view>
+      <view v-if="form.itemName" class="meta-item">
+        <text class="meta-label">
+          色号
+        </text>
+        <text class="meta-value">
+          {{ form.itemName }}
+        </text>
+      </view>
+      <view v-if="form.spec" class="meta-item">
+        <text class="meta-label">
+          规格
+        </text>
+        <text class="meta-value">
+          {{ form.spec }}
+        </text>
+      </view>
+      <view class="meta-item">
+        <text class="meta-label">
           开始日期
         </text>
         <text class="meta-value">

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { ApiResult } from '@/types/common/apiResult'
-import type { SimpleFileItem } from '@/types/common/simpleFileItem'
 import type { JcYqItem, MaterialInspectionItem, QcMaterialRecord } from '@/types/qc/materialRecord'
 import { onLoad } from '@dcloudio/uni-app'
 import { nextTick, reactive, ref } from 'vue'
@@ -11,7 +10,7 @@ import SampleDetailPanel from '@/pagesQc/components/SampleDetailPanel.vue'
 import { useGlobalLoading } from '@/composables/useGlobalLoading'
 import { useGlobalToast } from '@/composables/useGlobalToast'
 import http from '@/utils/request'
-import { loadMaterialRecordItemArray, parseImgs } from '@/utils/qc/materialInspection'
+import { loadMaterialRecordItemArray } from '@/utils/qc/materialInspection'
 import { resetForm } from '@/utils/tools'
 
 definePage({
@@ -30,12 +29,10 @@ const microbeRecordRef = ref<InstanceType<typeof MicrobeRecordList>>()
 const form = reactive<QcMaterialRecord>({})
 const itemArray = ref<MaterialInspectionItem[]>([])
 const jcYqList = reactive<JcYqItem[]>([])
-const imgs = ref<SimpleFileItem[]>([])
 
 const reset = () => {
   resetForm(form)
   itemArray.value = []
-  imgs.value = []
   sampleDetailRef.value?.reset()
 }
 
@@ -48,7 +45,6 @@ const init = async (id: number) => {
       return
     }
     Object.assign(form, res.data)
-    imgs.value = parseImgs(res.data.imgs)
     itemArray.value = await loadMaterialRecordItemArray(res.data)
     await nextTick()
     if (res.data.sampleId)
@@ -71,7 +67,7 @@ const submit = async () => {
   try {
     const payload = {
       ...form,
-      imgs: JSON.stringify(imgs.value),
+      imgs: form.imgs || '',
       files: form.files || '[]',
       itemArray: JSON.stringify(itemArray.value),
     }
@@ -116,7 +112,7 @@ onLoad(async (options) => {
       <view class="qc-section-title">
         图片
       </view>
-      <ImageUpload v-model="imgs" />
+      <ImageUpload v-model="form.imgs" />
     </QcPanel>
 
     <QcPanel title="检验明细">

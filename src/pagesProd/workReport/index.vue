@@ -1,40 +1,35 @@
 <script setup lang="ts">
 import type { ApiResult } from '@/types/common/apiResult'
 import type { TableData } from '@/types/common/tableData'
-import type { ProductionProcessVerification } from '@/types/production/processVerification'
+import type { MesLotDayLine } from '@/types/production/mesLotDayLine'
 import type { WorkReportForm } from '@/types/production/workReportForm'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
 import dayjs from 'dayjs'
 import { useGlobalToast } from '@/composables/useGlobalToast'
 import http from '@/utils/request'
 import { formatDurationHours } from '@/utils/number'
-import { resolvePageQueryId } from '@/utils/pageContext'
+import { dayLineContextDisplay, resolveDayLineId } from '@/utils/mesLotDayLineContext'
+import { resolvePageQueryParam } from '@/utils/pageContext'
 
 definePage({
   name: 'workReportList',
   style: {
-    navigationBarTitleText: '报工记录',
+    navigationBarTitleText: '报工',
   },
 })
 
 const toast = useGlobalToast()
 const btnLoading = ref(false)
-const processContext = reactive<ProductionProcessVerification>({})
+const processContext = reactive<MesLotDayLine>({})
 const queryParams = reactive({
   pageNum: 1,
   pageSize: 10,
-  verificationId: undefined as number | undefined,
+  lotDayId: undefined as number | undefined,
 })
 const dataArray = ref<WorkReportForm[]>([])
 const total = ref(0)
 
-const contextDisplay = computed(() => ({
-  equipmentNo: processContext.equipmentNo || '-',
-  lotNo: processContext.lotNo || '-',
-  batchNumber: processContext.batchNumber || '-',
-  itemCode: processContext.itemCode || '-',
-  itemName: processContext.itemName || '-',
-}))
+const contextDisplay = computed(() => dayLineContextDisplay(processContext))
 
 const formatDateTime = (value?: string) => {
   if (!value)
@@ -44,7 +39,7 @@ const formatDateTime = (value?: string) => {
 }
 
 const getList = async () => {
-  if (!queryParams.verificationId)
+  if (!queryParams.lotDayId)
     return
   btnLoading.value = true
   try {
@@ -57,27 +52,33 @@ const getList = async () => {
   }
 }
 
-const applyVerification = async (item: ProductionProcessVerification) => {
+const applyDayLine = async (item: MesLotDayLine) => {
   if (!item?.id)
     return
   Object.assign(processContext, item)
-  queryParams.verificationId = item.id
+  queryParams.lotDayId = item.id
   queryParams.pageNum = 1
   await getList()
 }
 
-const loadVerificationById = async (id: number) => {
+const loadDayLineById = async (id: number) => {
   try {
-    const res = await http.get<ApiResult<ProductionProcessVerification>>(`/production/verification/${id}`)
+    const res = await http.get<ApiResult<MesLotDayLine>>(`/production/mesLotDayLine/${id}`)
     if (res.code === 200 && res.data)
-      await applyVerification(res.data)
+      await applyDayLine(res.data)
     else
-      toast.error(res.msg || '加载生产过程信息失败')
+      toast.error(res.msg || '加载线长报工信息失败')
   }
   catch (err) {
-    console.error('[workReport] load verification failed', err)
-    toast.error('加载生产过程信息失败')
+    console.error('[workReport] load day line failed', err)
+    toast.error('加载线长报工信息失败')
   }
+}
+
+const applyDayLinePayload = async (payload: MesLotDayLine | number) => {
+  const id = resolveDayLineId(payload)
+  if (id)
+    await loadDayLineById(id)
 }
 
 const pageChange = async (e: { value: number }) => {
@@ -90,7 +91,7 @@ const navigateToSave = (row?: WorkReportForm) => {
     uni.navigateTo({ url: `/pagesProd/workReport/save?id=${row.id}` })
     return
   }
-  uni.navigateTo({ url: `/pagesProd/workReport/save?verificationId=${processContext.id ?? ''}` })
+  uni.navigateTo({ url: `/pagesProd/workReport/save?lotDayId=${processContext.id ?? ''}` })
 }
 
 const handleDelete = async (row: WorkReportForm) => {
@@ -126,16 +127,17 @@ onLoad((options) => {
   const instance = getCurrentInstance() as any
   const pageVm = instance?.proxy as any
   eventChannel = pageVm?.getOpenerEventChannel?.() ?? null
-  eventChannel?.on('init', applyVerification)
+  eventChannel?.on('init', applyDayLinePayload)
 
-  const id = resolvePageQueryId(options as Record<string, unknown>)
-  if (id)
-    void loadVerificationById(id)
+  const lotDayId = resolvePageQueryParam(options as Record<string, unknown>, 'lotDayId')
+    || resolvePageQueryParam(options as Record<string, unknown>, 'id')
+  if (lotDayId)
+    void loadDayLineById(lotDayId)
 })
 
 onUnload(() => {
   uni.$off('refreshWorkReport', getList)
-  eventChannel?.off('init', applyVerification)
+  eventChannel?.off('init', applyDayLinePayload)
   eventChannel = null
 })
 </script>

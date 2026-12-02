@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { ImageMode } from '@wot-ui/ui/components/wd-img/types'
 import type { UploadFileType } from '@wot-ui/ui/components/wd-upload/types'
-import type { SimpleFileItem } from '@/types/common/simpleFileItem'
 import type { UploadExtraConfig } from '@/utils/request'
 import http from '@/utils/request'
 
@@ -29,22 +28,34 @@ const props = withDefaults(defineProps<Props>(), {
   multiple: true,
 })
 
-const fileList = defineModel<SimpleFileItem[]>({ default: () => [] })
-/** 内部预览列表可临时保留本地路径；对外 v-model 只同步 OSS 地址 */
+/** 与 PC ImageUpload 对齐：逗号分隔 URL 字符串 */
+const modelValue = defineModel<string>({ default: '' })
 const uploadFileList = ref<any[]>([])
 let syncingFromModel = false
 
-/** 必须是可访问的 http(s) OSS 地址，拒绝 blob / file 等本地地址 */
 const isOssUrl = (url?: string) => {
   if (!url || typeof url !== 'string')
     return false
   const value = url.trim()
-  if (!value)
-    return false
-  if (/^(?:blob:|file:|data:)/i.test(value))
+  if (!value || /^(?:blob:|file:|data:)/i.test(value))
     return false
   return /^https?:\/\//i.test(value)
 }
+
+const parseUrls = (value?: string | null): string[] => {
+  if (value == null)
+    return []
+  const text = String(value).trim()
+  if (!text)
+    return []
+  return text
+    .split(',')
+    .map(url => url.trim())
+    .filter(isOssUrl)
+}
+
+const listToString = (urls: string[]) =>
+  urls.filter(isOssUrl).join(',')
 
 const extractOssUrl = (item: any): string => {
   const candidates = [
@@ -59,10 +70,10 @@ const extractOssUrl = (item: any): string => {
   return ''
 }
 
-const toUploadItem = (item: SimpleFileItem, index: number) => ({
+const toUploadItem = (url: string, index: number) => ({
   uid: Date.now() + index,
-  name: item.name || `image-${index + 1}`,
-  url: item.url,
+  name: url.split('/').pop() || `image-${index + 1}`,
+  url,
   status: 'success',
   percent: 100,
 })
@@ -73,49 +84,43 @@ const hasUnfinishedUpload = (list = uploadFileList.value) =>
     return status === 'pending' || status === 'loading'
   })
 
-const syncUploadListFromModel = (list: SimpleFileItem[]) => {
-  uploadFileList.value = (list || [])
-    .filter(item => isOssUrl(item?.url))
-    .map((item, index) => toUploadItem(item, index))
+const syncUploadListFromModel = (value?: string | null) => {
+  const urls = parseUrls(value)
+  const current = (uploadFileList.value || [])
+    .map(extractOssUrl)
+    .filter(Boolean)
+  if (current.length === urls.length && current.every((url, i) => url === urls[i]))
+    return
+  uploadFileList.value = urls.map((url, index) => toUploadItem(url, index))
 }
 
 const syncModelFromUpload = (list: any[]) => {
-  const next = (list || [])
-    .map((item, index) => {
-      const url = extractOssUrl(item)
-      if (!url)
-        return null
-      return {
-        name: item?.name || `image-${index + 1}`,
-        url,
-      } as SimpleFileItem
-    })
-    .filter(Boolean) as SimpleFileItem[]
-
-  const prev = fileList.value || []
-  const same
-    = prev.length === next.length
-      && prev.every((item, index) => item.url === next[index]?.url && item.name === next[index]?.name)
-  if (same)
+  const next = listToString(
+    (list || [])
+      .map(extractOssUrl)
+      .filter(Boolean),
+  )
+  const prev = listToString(parseUrls(modelValue.value))
+  if (prev === next)
     return
 
   syncingFromModel = true
-  fileList.value = next
+  modelValue.value = next
   nextTick(() => {
     syncingFromModel = false
   })
 }
 
 watch(
-  fileList,
-  (list) => {
+  modelValue,
+  (value) => {
     if (syncingFromModel)
       return
     if (hasUnfinishedUpload())
       return
-    syncUploadListFromModel(list || [])
+    syncUploadListFromModel(value)
   },
-  { immediate: true, deep: true },
+  { immediate: true },
 )
 
 watch(
@@ -131,7 +136,6 @@ const uploadMethod = async (file: any, formData: Record<string, any>, options: a
     ...props.headers,
     ...(options.header || {}),
   }
-  // uni.uploadFile 必须由运行时自动设置 multipart boundary，禁止外部 Content-Type
   delete mergedHeaders['Content-Type']
   delete mergedHeaders['content-type']
 
@@ -148,7 +152,6 @@ const uploadMethod = async (file: any, formData: Record<string, any>, options: a
   try {
     const data: any = await http.upload(props.action!, file.url, props.name || options.name || 'file', extra)
     const ossUrl = data?.url || data?.data?.url
-    // 没有拿到 OSS 地址就报错，不标记成功，避免把 blob/file 写进表单
     if (data?.code !== 200 || !isOssUrl(ossUrl)) {
       options.onError(
         { message: data?.msg || '上传失败：未返回 OSS 地址' },
@@ -157,7 +160,6 @@ const uploadMethod = async (file: any, formData: Record<string, any>, options: a
       )
       return
     }
-    // 把展示地址也换成 OSS，避免界面继续用 blob
     if (file)
       file.url = ossUrl
 

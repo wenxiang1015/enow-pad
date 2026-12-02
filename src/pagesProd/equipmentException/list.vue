@@ -2,37 +2,33 @@
 import type { ApiResult } from '@/types/common/apiResult'
 import type { TableData } from '@/types/common/tableData'
 import type { EquipmentExceptionRecord } from '@/types/production/equipmentExceptionRecord'
-import type { ProductionProcessVerification } from '@/types/production/processVerification'
+import type { MesLotDayLine } from '@/types/production/mesLotDayLine'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
 import dayjs from 'dayjs'
 import { useGlobalToast } from '@/composables/useGlobalToast'
+import { dayLineContextDisplay, resolveDayLineId } from '@/utils/mesLotDayLineContext'
+import { resolvePageQueryParam } from '@/utils/pageContext'
 import http from '@/utils/request'
 
 definePage({
   name: 'equipmentExceptionList',
   style: {
-    navigationBarTitleText: '设备异常',
+    navigationBarTitleText: '异常',
   },
 })
 
 const toast = useGlobalToast()
 const btnLoading = ref(false)
-const processContext = reactive<ProductionProcessVerification>({})
+const processContext = reactive<MesLotDayLine>({})
 const queryParams = reactive({
   pageNum: 1,
   pageSize: 10,
-  verificationId: undefined as number | undefined,
+  lotDayId: undefined as number | undefined,
 })
 const dataArray = ref<EquipmentExceptionRecord[]>([])
 const total = ref(0)
 
-const contextDisplay = computed(() => ({
-  equipmentNo: processContext.equipmentNo || '-',
-  lotNo: processContext.lotNo || '-',
-  itemCode: processContext.itemCode || '-',
-  itemName: processContext.itemName || '-',
-  batchNumber: processContext.batchNumber || '-',
-}))
+const contextDisplay = computed(() => dayLineContextDisplay(processContext))
 
 const formatDateTime = (value?: string) => {
   if (!value)
@@ -42,7 +38,7 @@ const formatDateTime = (value?: string) => {
 }
 
 const getList = async () => {
-  if (!queryParams.verificationId)
+  if (!queryParams.lotDayId)
     return
   btnLoading.value = true
   try {
@@ -55,13 +51,33 @@ const getList = async () => {
   }
 }
 
-const applyVerification = async (item: ProductionProcessVerification) => {
+const applyDayLine = async (item: MesLotDayLine) => {
   if (!item?.id)
     return
   Object.assign(processContext, item)
-  queryParams.verificationId = item.id
+  queryParams.lotDayId = item.id
   queryParams.pageNum = 1
   await getList()
+}
+
+const loadDayLineById = async (id: number) => {
+  try {
+    const res = await http.get<ApiResult<MesLotDayLine>>(`/production/mesLotDayLine/${id}`)
+    if (res.code === 200 && res.data)
+      await applyDayLine(res.data)
+    else
+      toast.error(res.msg || '加载线长报工信息失败')
+  }
+  catch (err) {
+    console.error('[equipmentException] load day line failed', err)
+    toast.error('加载线长报工信息失败')
+  }
+}
+
+const applyDayLinePayload = async (payload: MesLotDayLine | number) => {
+  const id = resolveDayLineId(payload)
+  if (id)
+    await loadDayLineById(id)
 }
 
 const pageChange = async (e: { value: number }) => {
@@ -81,20 +97,9 @@ const navigateToSave = (row?: EquipmentExceptionRecord) => {
   }
   uni.setStorageSync('equipmentExceptionSaveContext', { ...processContext })
   uni.navigateTo({
-    url: `/pagesProd/equipmentException/save?verificationId=${processContext.id ?? ''}`,
+    url: `/pagesProd/equipmentException/save?lotDayId=${processContext.id ?? ''}`,
     success: (res) => {
       res.eventChannel.emit('initContext', { ...processContext })
-    },
-  })
-}
-
-const navigateToEvaluate = (row: EquipmentExceptionRecord) => {
-  if (!row?.id)
-    return
-  uni.navigateTo({
-    url: `/pagesProd/equipmentException/evaluate?id=${row.id}`,
-    success: (res) => {
-      res.eventChannel.emit('init', row.id)
     },
   })
 }
@@ -104,7 +109,7 @@ const handleDelete = async (row: EquipmentExceptionRecord) => {
     return
   const modalRes = await uni.showModal({
     title: '提示',
-    content: `是否确认删除设备异常记录编号为"${row.id}"的数据项？`,
+    content: `是否确认删除异常记录编号为"${row.id}"的数据项？`,
   })
   if (!modalRes.confirm)
     return
@@ -127,17 +132,22 @@ const handleDelete = async (row: EquipmentExceptionRecord) => {
 
 let eventChannel: UniApp.EventChannel | null = null
 
-onLoad(() => {
+onLoad((options) => {
   uni.$on('refreshEquipmentException', getList)
   const instance = getCurrentInstance() as any
   const pageVm = instance?.proxy as any
   eventChannel = pageVm?.getOpenerEventChannel?.() ?? null
-  eventChannel?.on('init', applyVerification)
+  eventChannel?.on('init', applyDayLinePayload)
+
+  const lotDayId = resolvePageQueryParam(options as Record<string, unknown>, 'lotDayId')
+    || resolvePageQueryParam(options as Record<string, unknown>, 'id')
+  if (lotDayId)
+    void loadDayLineById(lotDayId)
 })
 
 onUnload(() => {
   uni.$off('refreshEquipmentException', getList)
-  eventChannel?.off('init', applyVerification)
+  eventChannel?.off('init', applyDayLinePayload)
   eventChannel = null
 })
 </script>
@@ -190,13 +200,10 @@ onUnload(() => {
     </wd-table-column>
     <wd-table-column prop="evaluation" label="评价" align="center" :width="100" />
     <wd-table-column prop="remark" label="评语" align="left" :width="180" />
-    <wd-table-column prop="id" label="操作" align="center" :width="240">
+    <wd-table-column prop="id" label="操作" align="center" :width="160">
       <template #value="{ row }">
         <wd-button size="small" @click="navigateToSave(row)">
           修改
-        </wd-button>
-        <wd-button size="small" @click="navigateToEvaluate(row)">
-          评价
         </wd-button>
         <wd-button size="small" custom-class="delete-btn" @click="handleDelete(row)">
           删除

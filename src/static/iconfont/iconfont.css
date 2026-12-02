@@ -1,9 +1,4 @@
-@font-face {
-  font-family: "ali-icon"; /* Project id 5180946 */
-  src: url('/static/iconfont/iconfont.woff2') format('woff2'),
-       url('/static/iconfont/iconfont.woff') format('woff'),
-       url('/static/iconfont/iconfont.ttf') format('truetype');
-}
+/* 字体由 App.vue 按端引入：App 走包内 /static，H5 走相对路径，避免挂在子目录时请求到站点根路径 */
 
 .ali-icon {
   font-family: "ali-icon" !important;
@@ -11,6 +6,39 @@
   font-style: normal;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+.ali-renshifuwu:before {
+  content: "\e643";
+}
+
+.ali-gongdan:before {
+  content: "\ec37";
+}
+
+.ali-shengchanpici:before {
+  content: "\e665";
+}
+
+.ali-cangkufaliao:before {
+  content: "\ed94";
+}
+
+.ali-caozuojilu:before {
+  content: "\e64f";
+}
+
+.ali-renyuanmingdan:before {
+  content: "\e603";
+}
+
+.ali-renlianshibie:before {
+  content: "\e62a";
+}
+
+/* 与扫脸上工页保持一致的备用类名 */
+.ali-renlianshibie1:before {
+  content: "\e62a";
 }
 
 .ali-tumo:before {
@@ -33,6 +61,7 @@
   content: "\e604";
 }
 
+/* 页面中常用的简短别名 */
 .ali-shebeidianjian:before {
   content: "\e604";
 }

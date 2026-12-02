@@ -9,8 +9,9 @@ export interface EnowSignHeaders {
 }
 
 /**
- * 与 alova buildCompletedURL / luch-request buildURL 对齐的 param 编码。
- * 完整 encode 后再还原 @ : $ , [ ]，空格用 +，避免 lotCode 含冒号时签串与线上 query 不一致。
+ * 与 alova / luch-request 的 query 编码对齐。
+ * 还原 @ : $ , 以及空格为 +，避免 lotCode 含冒号时签串与线上 query 不一致。
+ * 方括号保持 %5B/%5D：params[searchDate] 若带裸 []，H5 uni.request 会 request:fail。
  */
 function encodeParam(val: string): string {
   return encodeURIComponent(val)
@@ -19,8 +20,6 @@ function encodeParam(val: string): string {
     .replace(/%24/g, '$')
     .replace(/%2C/gi, ',')
     .replace(/%20/g, '+')
-    .replace(/%5B/gi, '[')
-    .replace(/%5D/gi, ']')
 }
 
 function appendSerializedParam(parts: string[], val: unknown, key: string) {

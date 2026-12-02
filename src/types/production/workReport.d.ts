@@ -1,6 +1,7 @@
 export interface WorkReportForm {
   id?: number
   verificationId?: number
+  lotDayId?: number
   equipmentNo?: string
   lotNo?: string
   itemCode?: string

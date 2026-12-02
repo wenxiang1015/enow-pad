@@ -82,6 +82,17 @@ definePage({
             研发
           </view>
         </view>
+        <view
+          class="animated-card card-delay-4 rounded-2 bg-white p-4 text-center shadow-sm dark:bg-[var(--wot-dark-background2)]"
+          @click="navTo('/pagesHr/index')"
+        >
+          <view class="mx-auto mb-2 h-16 w-16 flex items-center justify-center rounded-full bg-purple-50 dark:bg-purple-950/40">
+            <text class="ali-icon ali-renshifuwu text-8 text-purple-500" />
+          </view>
+          <view class="text-3.5 font-bold wot-text-text-main">
+            人事
+          </view>
+        </view>
       </view>
     </view>
   </view>
@@ -104,6 +115,10 @@ definePage({
 
 .card-delay-3 {
   animation-delay: 0.55s;
+}
+
+.card-delay-4 {
+  animation-delay: 0.75s;
 }
 
 @keyframes riseUp {

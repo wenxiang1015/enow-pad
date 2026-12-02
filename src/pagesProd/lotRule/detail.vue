@@ -25,6 +25,7 @@ interface LotRuleInitParams {
   id?: number
   customerId?: number
   mb005?: string
+  itemCode?: string
 }
 
 const toast = useGlobalToast()
@@ -79,11 +80,22 @@ const loadById = async (id: number) => {
     applyLotRule(null)
 }
 
-const loadByParams = async (customerId: number, mb005: string) => {
-  const res: ApiResult<LotRule | null> = await http.get('/production/lotRule/getByParams', {
-    customerId,
-    mb005,
-  }, { skipLoading: true })
+const loadByParams = async (customerId?: number, mb005?: string, itemCode?: string) => {
+  // 必须按客户匹配；无客户或未维护规则时不展示规则
+  if (!customerId || !mb005) {
+    applyLotRule(null)
+    return
+  }
+  const params: Record<string, string | number> = { customerId, mb005 }
+  const code = String(itemCode || '').trim()
+  if (code)
+    params.itemCode = code
+
+  const res: ApiResult<LotRule | null> = await http.get(
+    '/production/lotRule/getByParams',
+    params,
+    { skipLoading: true },
+  )
   if (res.code === 200 && res.data)
     applyLotRule(res.data)
   else
@@ -97,8 +109,8 @@ const init = async (params: LotRuleInitParams) => {
       await loadById(Number(params.id))
       return
     }
-    if (params.customerId && params.mb005) {
-      await loadByParams(Number(params.customerId), params.mb005)
+    if (params.mb005) {
+      await loadByParams(params.customerId, params.mb005, params.itemCode)
       return
     }
     applyLotRule(null)
@@ -123,8 +135,9 @@ onLoad((query) => {
   const id = query?.id ? Number(query.id) : undefined
   const customerId = query?.customerId ? Number(query.customerId) : undefined
   const mb005 = query?.mb005 ? String(query.mb005) : undefined
-  if (id || (customerId && mb005))
-    init({ id, customerId, mb005 })
+  const itemCode = query?.itemCode ? decodeURIComponent(String(query.itemCode)) : undefined
+  if (id || mb005)
+    init({ id, customerId, mb005, itemCode })
 })
 
 onUnload(() => {
@@ -140,14 +153,12 @@ onUnload(() => {
     <template v-else>
       <view class="section-card match-guide">
         <view class="section-card__title">
-          匹配规则(优先级从上往下递减):
+          匹配规则(优先级从上往下递减，必须按客户匹配；该客户未维护规则则不校验):
         </view>
         <view class="match-guide__line">
           <view>1.客户+品号专属规则</view>
           <view>2.客户+品类专属规则</view>
           <view>3.客户+通用规则</view>
-          <view>4.品类+通用规则</view>
-          <view>5.通用规则</view>
         </view>
         <view class="section-card__title">
           填写注意事项:

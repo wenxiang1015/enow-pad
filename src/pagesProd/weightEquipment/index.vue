@@ -4,6 +4,7 @@ import type { TableData } from '@/types/common/tableData'
 import type { WeightEquipment } from '@/types/production/weightEquipment'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
 import { useGlobalToast } from '@/composables/useGlobalToast'
+import { useIsLandscape } from '@/composables/useIsLandscape'
 import http from '@/utils/request'
 
 definePage({
@@ -14,6 +15,7 @@ definePage({
 })
 
 const toast = useGlobalToast()
+const { isLandscape } = useIsLandscape()
 const btnLoading = ref(false)
 const showSearch = ref(true)
 const total = ref(0)
@@ -116,11 +118,13 @@ onUnload(() => {
     </view>
   </view>
 
-  <wd-form v-if="showSearch" :model="queryParams" :title-width="110">
-    <wd-form-item title="编号">
-      <wd-input v-model="queryParams.code" placeholder="请输入编号" />
-    </wd-form-item>
-    <view class="search-actions">
+  <wd-form v-if="showSearch" class="search-form" :model="queryParams" :title-width="110">
+    <view class="search-form__grid" :class="{ 'is-landscape': isLandscape }">
+      <wd-form-item title="编号">
+        <wd-input v-model="queryParams.code" placeholder="请输入编号" />
+      </wd-form-item>
+    </view>
+    <view class="search-form__actions">
       <wd-button size="small" plain @click="resetQuery">
         重置
       </wd-button>
@@ -164,12 +168,5 @@ onUnload(() => {
 .toolbar-actions {
   display: flex;
   gap: 10rpx;
-}
-
-.search-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10rpx;
-  padding: 0 24rpx 20rpx;
 }
 </style>

@@ -681,7 +681,7 @@ const initMesLot = async () => {
   if (!mesLotDayLine.lotNo)
     return
 
-  const mesLotRes: ApiResult<MesLot> = await http.get(`/production/mesLot/getByLotNo/${mesLotDayLine.lotNo}`)
+  const mesLotRes: ApiResult<MesLot> = await http.get(`/production/mesLotActual/getByLotNo/${mesLotDayLine.lotNo}`)
   if (mesLotRes.code === 200 && mesLotRes.data) {
     Object.assign(currentMesLot, mesLotRes.data)
     bcpList.length = 0

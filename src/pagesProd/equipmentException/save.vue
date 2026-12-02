@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import type { ApiResult } from '@/types/common/apiResult'
 import type { Options } from '@/types/common/options'
-import type { SimpleFileItem } from '@/types/common/simpleFileItem'
 import type { EquipmentExceptionRecord } from '@/types/production/equipmentExceptionRecord'
-import type { ProductionProcessVerification } from '@/types/production/processVerification'
+import type { MesLotDayLine } from '@/types/production/mesLotDayLine'
 import type { ProductionEquipment } from '@/types/production/productionEquipment'
 import type { SopMakeEquipment } from '@/types/sop/sopMakeEquipment'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
@@ -18,7 +17,7 @@ import { getOptionsLabel, toDatePickerValue } from '@/utils/tools'
 definePage({
   name: 'equipmentExceptionSave',
   style: {
-    navigationBarTitleText: '设备异常登记',
+    navigationBarTitleText: '异常登记',
   },
 })
 
@@ -35,7 +34,7 @@ const equipmentOptions = ref<Options[]>([])
 /** 异常类型：字典 equipment_exception_type */
 const DICT_EQUIPMENT_EXCEPTION_TYPE = 'equipment_exception_type'
 const typeOptions = ref<Options[]>([])
-const processContext = reactive<ProductionProcessVerification>({})
+const processContext = reactive<MesLotDayLine>({})
 
 const form = reactive<EquipmentExceptionRecord>({
   id: undefined,
@@ -46,7 +45,7 @@ const form = reactive<EquipmentExceptionRecord>({
   itemName: '',
   batchNumber: '',
   lotId: undefined,
-  verificationId: undefined,
+  lotDayId: undefined,
   type: '',
   personNums: undefined,
   imgs: '',
@@ -56,11 +55,11 @@ const form = reactive<EquipmentExceptionRecord>({
 })
 
 const contextDisplay = computed(() => ({
-  lineNo: form.lineNo || processContext.equipmentNo || '-',
+  lineNo: form.lineNo || processContext.lineNo || '-',
   lotNo: processContext.lotNo || form.lotNo || '-',
-  itemCode: processContext.itemCode || form.itemCode || '-',
-  itemName: processContext.itemName || form.itemName || '-',
-  batchNumber: processContext.batchNumber || form.batchNumber || '-',
+  itemCode: processContext.productNo || form.itemCode || '-',
+  itemName: processContext.productName || form.itemName || '-',
+  batchNumber: processContext.lotCode || form.batchNumber || '-',
 }))
 
 const equipmentPickerValue = computed({
@@ -83,64 +82,6 @@ const typeText = computed(() =>
   getOptionsLabel(typeOptions.value, form.type ?? '') || form.type || '',
 )
 
-const isOssUrl = (value?: string) => {
-  if (!value || typeof value !== 'string')
-    return false
-  const url = value.trim()
-  if (!url || /^(?:blob:|file:|data:)/i.test(url))
-    return false
-  return /^https?:\/\//i.test(url)
-}
-
-const parseImageUrls = (value?: unknown): SimpleFileItem[] => {
-  if (!value)
-    return []
-  if (Array.isArray(value)) {
-    return value
-      .map((item, index) => {
-        if (typeof item === 'string')
-          return { name: `image-${index + 1}`, url: item.trim() }
-        return {
-          name: item?.name || `image-${index + 1}`,
-          url: String(item?.url || '').trim(),
-        }
-      })
-      .filter(item => isOssUrl(item.url))
-  }
-  if (typeof value === 'string') {
-    const text = value.trim()
-    if (!text)
-      return []
-    if (text.startsWith('[')) {
-      try {
-        return parseImageUrls(JSON.parse(text))
-      }
-      catch {
-        // fall through to comma split
-      }
-    }
-    return text
-      .split(',')
-      .map(item => item.trim())
-      .filter(isOssUrl)
-      .map((url, index) => ({
-        name: `image-${index + 1}`,
-        url,
-      }))
-  }
-  return []
-}
-
-const toImgsString = (value?: unknown): string =>
-  parseImageUrls(value).map(item => item.url).join(',')
-
-const imgsList = computed({
-  get: () => parseImageUrls(form.imgs),
-  set: (val: SimpleFileItem[]) => {
-    form.imgs = toImgsString(val)
-  },
-})
-
 const formatDateTimeDisplay = (value?: string | number) => {
   if (!value)
     return ''
@@ -161,7 +102,7 @@ function unwrapList<T>(res: T[] | ApiResult<T[]>): T[] {
   return Array.isArray(res) ? res : res.data ?? []
 }
 
-const resolveItemCode = () => String(form.itemCode || processContext.itemCode || '').trim()
+const resolveItemCode = () => String(form.itemCode || processContext.productNo || '').trim()
 
 /** 品号以 5 或 95 开头时使用配制设备，否则使用生产设备 */
 const isProductionItemCode = (itemCode: string) => !(itemCode.startsWith('5') || itemCode.startsWith('95'))
@@ -187,19 +128,19 @@ const applyRecordContext = (data: EquipmentExceptionRecord) => {
   form.itemName = data.itemName || ''
   form.batchNumber = data.batchNumber || ''
   form.lotId = data.lotId
-  form.verificationId = data.verificationId
+  form.lotDayId = data.lotDayId
   form.equipmentNo = data.equipmentNo || ''
 }
 
-const applyVerificationContext = (item: ProductionProcessVerification) => {
+const applyDayLineContext = (item: MesLotDayLine) => {
   Object.assign(processContext, item)
-  form.lineNo = item.equipmentNo || ''
+  form.lineNo = item.lineNo || ''
   form.lotNo = item.lotNo || ''
-  form.itemCode = item.itemCode || ''
-  form.itemName = item.itemName || ''
-  form.batchNumber = item.batchNumber || ''
+  form.itemCode = item.productNo || ''
+  form.itemName = item.productName || ''
+  form.batchNumber = item.lotCode || ''
   form.lotId = item.lotId
-  form.verificationId = item.id
+  form.lotDayId = item.id
 }
 
 const loadEquipmentOptions = async () => {
@@ -295,8 +236,8 @@ const scanSelectEquipment = async () => {
   }
 }
 
-const initContext = async (item: ProductionProcessVerification) => {
-  applyVerificationContext(item)
+const initContext = async (item: MesLotDayLine) => {
+  applyDayLineContext(item)
   if (!form.abnormalTime)
     form.abnormalTime = Date.now()
 }
@@ -314,7 +255,7 @@ const init = async (id: number) => {
       form.submitter = data.submitter || ''
       form.type = data.type || ''
       form.personNums = data.personNums
-      form.imgs = toImgsString(data.imgs || '')
+      form.imgs = data.imgs || ''
       form.abnormalTime = toDatePickerValue(data.abnormalTime)
       applyRecordContext(data)
     }
@@ -324,17 +265,17 @@ const init = async (id: number) => {
   }
 }
 
-const loadVerificationById = async (id: number) => {
+const loadDayLineById = async (id: number) => {
   try {
-    const res = await http.get<ApiResult<ProductionProcessVerification>>(`/production/verification/${id}`)
+    const res = await http.get<ApiResult<MesLotDayLine>>(`/production/mesLotDayLine/${id}`)
     if (res.code === 200 && res.data)
       await initContext(res.data)
     else
-      toast.error(res.msg || '加载生产过程信息失败')
+      toast.error(res.msg || '加载线长报工信息失败')
   }
   catch (err) {
-    console.error('[equipmentException save] load verification failed', err)
-    toast.error('加载生产过程信息失败')
+    console.error('[equipmentException save] load day line failed', err)
+    toast.error('加载线长报工信息失败')
   }
 }
 
@@ -348,16 +289,16 @@ const bootstrapPage = async (options?: Record<string, unknown>) => {
     return
   }
 
-  const cached = readStorageContext<ProductionProcessVerification>(SAVE_CONTEXT_KEY)
+  const cached = readStorageContext<MesLotDayLine>(SAVE_CONTEXT_KEY)
   if (cached?.id) {
     await initContext(cached)
     await loadEquipmentOptions()
     return
   }
 
-  const verificationId = resolvePageQueryParam(options, 'verificationId')
-  if (verificationId) {
-    await loadVerificationById(verificationId)
+  const lotDayId = resolvePageQueryParam(options, 'lotDayId')
+  if (lotDayId) {
+    await loadDayLineById(lotDayId)
     await loadEquipmentOptions()
   }
 }
@@ -379,8 +320,8 @@ const submit = async () => {
     toast.error('请填写异常描述')
     return
   }
-  if (!form.verificationId) {
-    toast.error('缺少班次报工信息，请从生产过程进入')
+  if (!form.lotDayId) {
+    toast.error('缺少线长报工信息，请从线长报工进入')
     return
   }
   const nickName = String(authStore.user?.nickName ?? '').trim()
@@ -395,10 +336,10 @@ const submit = async () => {
       id: form.id,
       equipmentNo: form.equipmentNo.trim(),
       lotId: form.lotId,
-      verificationId: form.verificationId,
+      lotDayId: form.lotDayId,
       type: form.type.trim(),
       personNums: Number(form.personNums),
-      imgs: toImgsString(form.imgs),
+      imgs: form.imgs || '',
       abnormalTime: formatDateTimeParam(form.abnormalTime),
       abnormalReason: form.abnormalReason.trim(),
       submitter: form.submitter || nickName,
@@ -523,7 +464,7 @@ onUnload(() => {
     />
 
     <wd-form-item title="上报图片" prop="imgs">
-      <ImageUpload v-model="imgsList" />
+      <ImageUpload v-model="form.imgs" />
     </wd-form-item>
     <wd-form-item v-if="form.submitter" title="提报人">
       {{ form.submitter }}

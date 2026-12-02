@@ -6,15 +6,21 @@
 type _LocationUrl =
   "/pages/index/index" |
   "/pages/login" |
+  "/pages/about/face" |
   "/pages/about/index" |
+  "/pages/about/signature" |
   "/pages/common/bluetooth" |
   "/pagesProd/index" |
-  "/pagesProd/equipmentException/evaluate" |
+  "/pagesProd/dayLineUser/hours" |
+  "/pagesProd/dayLineUser/index" |
+  "/pagesProd/dayLineUser/save" |
   "/pagesProd/equipmentException/index" |
   "/pagesProd/equipmentException/list" |
   "/pagesProd/equipmentException/save" |
   "/pagesProd/equipmentInspection/index" |
   "/pagesProd/equipmentInspection/item" |
+  "/pagesProd/equipmentRepair/complete" |
+  "/pagesProd/equipmentRepair/index" |
   "/pagesProd/equipmentUtilization/index" |
   "/pagesProd/kanban/index" |
   "/pagesProd/lotRule/detail" |
@@ -23,6 +29,7 @@ type _LocationUrl =
   "/pagesProd/mesLot/inspectionArray" |
   "/pagesProd/mesLot/material" |
   "/pagesProd/mesLot/sample" |
+  "/pagesProd/mo/index" |
   "/pagesProd/productionInspection/index" |
   "/pagesProd/weightEquipment/index" |
   "/pagesProd/weightEquipment/save" |
@@ -37,6 +44,14 @@ type _LocationUrl =
   "/pagesProd/mesLot/inspection/save" |
   "/pagesProd/mesLot/lot/index" |
   "/pagesProd/mesLot/lot/save" |
+  "/pagesProd/mesLot/mesLotDayLine/hours" |
+  "/pagesProd/mesLot/mesLotDayLine/hoursOp" |
+  "/pagesProd/mesLot/mesLotDayLine/index" |
+  "/pagesProd/mesLot/mesLotDayLine/makeUp" |
+  "/pagesProd/mesLot/mesLotDayLine/material" |
+  "/pagesProd/mesLot/mesLotDayLine/productionLog" |
+  "/pagesProd/mesLot/mesLotDayLine/save" |
+  "/pagesProd/mesLot/mesLotDayLine/workInstruction" |
   "/pagesProd/mesLot/processVerification/index" |
   "/pagesProd/mesLot/processVerification/save" |
   "/pagesQc/index" |
@@ -57,12 +72,20 @@ type _LocationUrl =
   "/pagesQc/mesLot/packaging/index" |
   "/pagesQc/mesLot/packaging/save" |
   "/pagesRd/index" |
+  "/pagesRd/stability/formulaSpec" |
   "/pagesRd/stability/index" |
   "/pagesRd/stability/item" |
   "/pagesRd/stability/record" |
+  "/pagesRd/stability/save" |
+  "/pagesRd/stability/setup" |
   "/pagesRd/testing/index" |
   "/pagesRd/testing/list" |
-  "/pagesRd/testing/record";
+  "/pagesRd/testing/record" |
+  "/pagesE10/issueReceipt/doc" |
+  "/pagesE10/issueReceipt/index" |
+  "/pagesE10/issueReceipt/item" |
+  "/pagesHr/index" |
+  "/pagesHr/user/index";
 
 interface NavigateToOptions {
   url: _LocationUrl;

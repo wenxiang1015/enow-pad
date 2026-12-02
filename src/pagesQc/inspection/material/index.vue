@@ -4,6 +4,7 @@ import type { QcMaterialRecord } from '@/types/qc/materialRecord'
 import { onLoad, onPullDownRefresh, onUnload } from '@dcloudio/uni-app'
 import { reactive, ref } from 'vue'
 import { useGlobalToast } from '@/composables/useGlobalToast'
+import { useIsLandscape } from '@/composables/useIsLandscape'
 import http from '@/utils/request'
 import { hasPerms, navTo } from '@/utils/tools'
 
@@ -16,6 +17,7 @@ definePage({
 })
 
 const toast = useGlobalToast()
+const { isLandscape } = useIsLandscape()
 const showSearch = ref(false)
 const btnLoading = ref(false)
 const total = ref(0)
@@ -112,17 +114,19 @@ onPullDownRefresh(async () => {
       </wd-button>
     </view>
 
-    <wd-form v-if="showSearch" :model="queryParams" :title-width="100">
-      <wd-form-item title="品号">
-        <wd-input v-model="queryParams.itemCode" clearable />
-      </wd-form-item>
-      <wd-form-item title="品名">
-        <wd-input v-model="queryParams.itemName" clearable />
-      </wd-form-item>
-      <wd-form-item title="批号">
-        <wd-input v-model="queryParams.lotCode" clearable />
-      </wd-form-item>
-      <view class="filter-actions">
+    <wd-form v-if="showSearch" class="search-form" :model="queryParams" :title-width="100">
+      <view class="search-form__grid" :class="{ 'is-landscape': isLandscape }">
+        <wd-form-item title="品号">
+          <wd-input v-model="queryParams.itemCode" clearable />
+        </wd-form-item>
+        <wd-form-item title="品名">
+          <wd-input v-model="queryParams.itemName" clearable />
+        </wd-form-item>
+        <wd-form-item title="批号">
+          <wd-input v-model="queryParams.lotCode" clearable />
+        </wd-form-item>
+      </view>
+      <view class="search-form__actions">
         <wd-button size="small" @click="resetQuery">
           重置
         </wd-button>
@@ -228,12 +232,6 @@ onPullDownRefresh(async () => {
   flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 12px;
-}
-
-.filter-actions {
-  display: flex;
-  gap: 8px;
-  padding: 8px 0 12px;
 }
 
 .factory-yn {

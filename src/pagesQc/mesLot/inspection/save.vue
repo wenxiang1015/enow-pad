@@ -415,9 +415,7 @@ const loadDayLine = async (dayId?: number) => {
 const handleGzlInput = (groupItem: any, row: any, colIndex: number) => {
   computeGzlColumn(groupItem, colIndex)
 }
-const computeRow = (row: any, key: string) => {
-  const o = levelOptions.find(i => i.label === row.defectLevel)
-  row.conclusion = Number(row.defectNums ?? 0) <= Number(o[`${key}AcNums`]) ? '合格' : '不合格'
+const refreshConclusion = (key: string) => {
   let conclusion = '合格'
   for (const item of itemArray) {
     if (item.conclusion === '不合格') {
@@ -426,6 +424,18 @@ const computeRow = (row: any, key: string) => {
     }
   }
   form[`${key}Conclusion`] = conclusion
+}
+const computeRow = (row: any, key: string) => {
+  const o = levelOptions.find(i => i.label === row.defectLevel)
+  row.conclusion = Number(row.defectNums ?? 0) <= Number(o[`${key}AcNums`]) ? '合格' : '不合格'
+  refreshConclusion(key)
+}
+const removeItem = (row: any, key: string) => {
+  const index = itemArray.indexOf(row)
+  if (index < 0)
+    return
+  itemArray.splice(index, 1)
+  refreshConclusion(key)
 }
 const conclusionFlag = (row: any, key: string) => {
   const o = levelOptions.find(i => i.label === row.defectLevel)
@@ -487,7 +497,7 @@ const confirmLot = async (params: { lotNo: string, lotCode: string }) => {
   applyDropTestRemarkDefault()
 }
 const initData = async (lotNo: string) => {
-  const lotRes: ApiResult<MesLot> = await http.get(`/production/mesLot/getByLotNo/${lotNo}`)
+  const lotRes: ApiResult<MesLot> = await http.get(`/production/mesLotActual/getByLotNo/${lotNo}`)
   if (lotRes.code === 200 && lotRes.data) {
     Object.assign(currentMesLot, lotRes.data)
     bcpList.length = 0
@@ -690,8 +700,8 @@ onUnload(() => {
 
           <wd-table :data="itemArray.filter(i => tab.types.includes(i.type))">
             <wd-table-column prop="" label="" fixed align="center" :width="50">
-              <template #value>
-                <wd-icon name="minus-circle" color="var(--wot-error-main)" />
+              <template #value="{ row }">
+                <wd-icon name="minus-circle" color="var(--wot-error-main)" @click="removeItem(row, tab.key)" />
               </template>
             </wd-table-column>
             <wd-table-column prop="type" label="检验类别" fixed align="center" :width="100" />

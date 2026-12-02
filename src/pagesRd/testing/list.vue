@@ -6,6 +6,7 @@ import { onLoad, onPullDownRefresh, onShow, onUnload } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
 import { useMaterialTestingPrint } from '@/composables/qc/useMaterialTestingPrint'
 import { useGlobalToast } from '@/composables/useGlobalToast'
+import { useIsLandscape } from '@/composables/useIsLandscape'
 import { ensureBluetoothScanReady } from '@/utils/bluetoothScan'
 import http, { forceHideLoading } from '@/utils/request'
 import { formatDateParam, getDictLabel, getDictOptions, getOptionsLabel, navTo } from '@/utils/tools'
@@ -28,6 +29,7 @@ const TYPE_TITLE_MAP: Record<string, string> = {
 }
 
 const toast = useGlobalToast()
+const { isLandscape } = useIsLandscape()
 const { printMaterialTestingLabel } = useMaterialTestingPrint()
 const showSearch = ref(false)
 const showStatusPicker = ref(false)
@@ -129,6 +131,31 @@ const handleEdit = (row: QcMaterialTesting) => {
     return
   }
   navTo(`/pagesRd/testing/record?id=${row.id}`)
+}
+
+const handleDelete = async (row: QcMaterialTesting) => {
+  if (!row.id) {
+    toast.warning('记录ID缺失')
+    return
+  }
+  try {
+    const { confirm } = await uni.showModal({
+      title: '提示',
+      content: `确认删除测试编号为「${row.code || row.id}」的数据吗？`,
+    })
+    if (!confirm)
+      return
+    const res = await http.delete<{ code?: number, msg?: string }>(`/qc/materialTesting/${row.id}`)
+    if (res?.code === 200) {
+      toast.success('删除成功')
+      await getList()
+      return
+    }
+    toast.error(res?.msg || '删除失败')
+  }
+  catch {
+    // 请求层已提示
+  }
 }
 
 const openBluetooth = async () => {
@@ -362,41 +389,43 @@ onPullDownRefresh(async () => {
       </wd-button>
     </view>
 
-    <wd-form v-if="showSearch" :model="queryParams" :title-width="120">
-      <wd-form-item title="测试编号">
-        <wd-input v-model="queryParams.code" clearable />
-      </wd-form-item>
-      <wd-form-item title="三级订单">
-        <wd-input v-model="queryParams.orderCode" clearable />
-      </wd-form-item>
-      <wd-form-item title="实验室编码">
-        <wd-input v-model="queryParams.labCode" clearable />
-      </wd-form-item>
-      <wd-form-item
-        title="来源"
-        is-link
-        :value="getOptionsLabel(resourceTypeOptions, queryParams.resourceType)"
-        @click="showResourceTypePicker = true"
-      />
-      <wd-form-item
-        title="审核状态"
-        is-link
-        :value="getOptionsLabel(statusOptions, queryParams.status)"
-        @click="showStatusPicker = true"
-      />
-      <wd-form-item
-        title="下次测试日期大于"
-        is-link
-        :value="searchDateText"
-        @click="openSearchDatePicker"
-      />
-      <wd-form-item
-        title="下次测试日期等于"
-        is-link
-        :value="searchEqualDateText"
-        @click="openSearchEqualDatePicker"
-      />
-      <view class="filter-actions">
+    <wd-form v-if="showSearch" class="search-form" :model="queryParams" :title-width="120">
+      <view class="search-form__grid" :class="{ 'is-landscape': isLandscape }">
+        <wd-form-item title="测试编号">
+          <wd-input v-model="queryParams.code" clearable />
+        </wd-form-item>
+        <wd-form-item title="三级订单">
+          <wd-input v-model="queryParams.orderCode" clearable />
+        </wd-form-item>
+        <wd-form-item title="实验室编码">
+          <wd-input v-model="queryParams.labCode" clearable />
+        </wd-form-item>
+        <wd-form-item
+          title="来源"
+          is-link
+          :value="getOptionsLabel(resourceTypeOptions, queryParams.resourceType)"
+          @click="showResourceTypePicker = true"
+        />
+        <wd-form-item
+          title="审核状态"
+          is-link
+          :value="getOptionsLabel(statusOptions, queryParams.status)"
+          @click="showStatusPicker = true"
+        />
+        <wd-form-item
+          title="下次测试日期大于"
+          is-link
+          :value="searchDateText"
+          @click="openSearchDatePicker"
+        />
+        <wd-form-item
+          title="下次测试日期等于"
+          is-link
+          :value="searchEqualDateText"
+          @click="openSearchEqualDatePicker"
+        />
+      </view>
+      <view class="search-form__actions">
         <wd-button size="small" @click="resetQuery">
           重置
         </wd-button>
@@ -423,7 +452,18 @@ onPullDownRefresh(async () => {
           {{ formDocText(row) }}
         </template>
       </wd-table-column>
-      <wd-table-column prop="productName" label="产品名称" :width="220" />
+      <wd-table-column prop="labCode" label="实验室编码" align="center" :width="150" />
+      <wd-table-column prop="productName" label="产品名称" :width="280">
+        <template #value="{ row }">
+          <view class="product-cell">
+            <text>{{ row.productName || '-' }}</text>
+            <text v-if="row.itemName" class="item-name-tag">
+              {{ row.itemName }}
+            </text>
+          </view>
+        </template>
+      </wd-table-column>
+      <wd-table-column prop="spec" label="规格" align="center" :width="120" />
       <wd-table-column prop="qrCode" label="二维码" align="center" :width="80">
         <template #value="{ row }">
           <image
@@ -467,7 +507,7 @@ onPullDownRefresh(async () => {
       <wd-table-column prop="shUser" label="审核人" align="center" :width="100" />
       <wd-table-column prop="shTime" label="审核时间" align="center" :width="160" />
       <wd-table-column prop="rejectReason" label="驳回原因" :width="140" />
-      <AppTableActionsColumn :width="100">
+      <AppTableActionsColumn :width="140">
         <template #default="{ row }">
           <view class="row-actions">
             <view @click="handlePrint(row)">
@@ -475,6 +515,9 @@ onPullDownRefresh(async () => {
             </view>
             <view v-if="canEdit(row)" @click="handleEdit(row)">
               <wd-icon name="edit" color="var(--wot-text-secondary)" />
+            </view>
+            <view @click="handleDelete(row)">
+              <wd-icon name="delete" color="var(--wot-text-secondary)" />
             </view>
           </view>
         </template>
@@ -517,12 +560,6 @@ onPullDownRefresh(async () => {
   padding: 4px;
 }
 
-.filter-actions {
-  display: flex;
-  gap: 8px;
-  padding: 8px 0 12px;
-}
-
 .row-actions {
   display: flex;
   align-items: center;
@@ -533,5 +570,22 @@ onPullDownRefresh(async () => {
 .qr-thumb {
   width: 50px;
   height: 50px;
+}
+
+.product-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.item-name-tag {
+  padding: 0 6px;
+  border: 1px solid #e6a23c;
+  border-radius: 4px;
+  color: #e6a23c;
+  font-size: 12px;
+  line-height: 18px;
 }
 </style>

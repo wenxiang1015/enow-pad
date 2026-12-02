@@ -12,7 +12,26 @@ onLaunch(() => {
 
 <style lang="scss">
 @use '@wot-ui/ui/styles/theme/index.scss' as *;
+@use '@/styles/search-form.scss' as *;
 @import "@/static/iconfont/iconfont.css";
+
+/* #ifdef H5 */
+@font-face {
+  font-family: "ali-icon";
+  src: url('./static/iconfont/iconfont.woff2') format('woff2'),
+    url('./static/iconfont/iconfont.woff') format('woff'),
+    url('./static/iconfont/iconfont.ttf') format('truetype');
+}
+/* #endif */
+
+/* #ifndef H5 */
+@font-face {
+  font-family: "ali-icon";
+  src: url('/static/iconfont/iconfont.woff2') format('woff2'),
+    url('/static/iconfont/iconfont.woff') format('woff'),
+    url('/static/iconfont/iconfont.ttf') format('truetype');
+}
+/* #endif */
 .page-wraper {
   min-height: calc(100vh - var(--window-top));
   box-sizing: border-box;

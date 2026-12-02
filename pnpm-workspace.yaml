@@ -10,5 +10,8 @@ allowBuilds:
   esbuild: true
   vue-demi: true
 
+ignoreWorkspaceRootCheck: true
+minimumReleaseAgeExclude:
+  - '@wot-ui/router@1.2.0'
 overrides:
   unconfig: 7.3.2

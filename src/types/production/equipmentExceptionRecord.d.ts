@@ -1,6 +1,7 @@
 export interface EquipmentExceptionRecord {
   id?: number
   verificationId?: number
+  lotDayId?: number
   lotId?: number
   equipmentNo?: string
   lineNo?: string

@@ -3,6 +3,7 @@ import type { ApiResult } from '@/types/common/apiResult'
 import type { TableData } from '@/types/common/tableData'
 import type { E10Lot } from '@/types/qc/e10Lot'
 import { useGlobalToast } from '@/composables/useGlobalToast'
+import { useIsLandscape } from '@/composables/useIsLandscape'
 import http from '@/utils/request'
 
 definePage({
@@ -13,6 +14,7 @@ definePage({
 })
 
 const toast = useGlobalToast()
+const { isLandscape } = useIsLandscape()
 const btnLoading = ref(false)
 const showSearch = ref(true)
 const currentLotNo = ref<string>()
@@ -138,15 +140,19 @@ onUnload(() => {
     </view>
   </view>
 
-  <wd-form v-if="showSearch" :model="queryParams" :title-width="110">
-    <wd-form-item title="物料批" prop="lotCode">
-      <wd-input v-model="queryParams.lotCode" />
-    </wd-form-item>
-    <view class="filter-actions">
-      <wd-button size="small" plain @click="navigateToSave()">
-        新增
-      </wd-button>
-      <view class="filter-actions-right">
+  <wd-form v-if="showSearch" class="search-form" :model="queryParams" :title-width="110">
+    <view class="search-form__grid" :class="{ 'is-landscape': isLandscape }">
+      <wd-form-item title="物料批" prop="lotCode">
+        <wd-input v-model="queryParams.lotCode" />
+      </wd-form-item>
+    </view>
+    <view class="search-form__actions">
+      <view class="search-form__actions-left">
+        <wd-button size="small" plain @click="navigateToSave()">
+          新增
+        </wd-button>
+      </view>
+      <view class="search-form__actions-right">
         <wd-button size="small" @click="resetQuery">
           重置
         </wd-button>
@@ -198,16 +204,4 @@ onUnload(() => {
   gap: 10rpx;
 }
 
-.filter-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20rpx;
-}
-
-.filter-actions-right {
-  display: flex;
-  align-items: center;
-  gap: 20rpx;
-}
 </style>

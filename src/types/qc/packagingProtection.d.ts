@@ -5,6 +5,8 @@ export interface PackagingProtection {
   workDate?: string
   sailings?: string
   lineNo?: string
+  productionId?: number
+  lotDayId?: number
   stage?: string
   imgs?: string
   remark?: string

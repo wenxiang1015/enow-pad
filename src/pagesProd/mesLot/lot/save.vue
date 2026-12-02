@@ -8,6 +8,7 @@ import type { E10Lot } from '@/types/qc/e10Lot'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
 import { zodAdapter } from '@wot-ui/ui'
 import { z } from 'zod'
+import { extractOcrWords, textRecognition } from '@/api/common'
 import LotRuleTip from '@/components/LotRuleTip.vue'
 import { useGlobalLoading } from '@/composables/useGlobalLoading'
 import { useGlobalToast } from '@/composables/useGlobalToast'
@@ -32,6 +33,7 @@ definePage({
 const toast = useGlobalToast()
 const loading = useGlobalLoading()
 const btnLoading = ref(false)
+const ocrLoading = ref(false)
 const formRef = ref()
 const showMb005Picker = ref(false)
 const mb005Options = MB005_OPTIONS
@@ -53,6 +55,8 @@ const form = reactive<E10Lot>({
 const lotRule = reactive<{ data: LotRule | null }>({ data: null })
 const lotRuleItems = reactive<LotRuleItem[]>([])
 const lotRuleInvalid = ref(false)
+/** 生产批品号，用于批号规则优先级匹配 */
+const contextProductNo = ref('')
 
 const showLotRule = computed(() => lotRuleItems.length > 0 || !!lotRule.data)
 const lotRuleText = computed(() => {
@@ -79,16 +83,23 @@ const resetLotRule = () => {
   lotRuleInvalid.value = false
 }
 
-const loadLotRule = async (customerId?: number, mb005?: string) => {
+const loadLotRule = async (customerId?: number, mb005?: string, itemCode?: string) => {
   resetLotRule()
+  // 必须按客户匹配；客户未维护规则时不加载、提交时不校验
   if (!customerId || !mb005)
     return
 
   try {
-    const res: ApiResult<LotRule | null> = await http.get('/production/lotRule/getByParams', {
-      customerId,
-      mb005,
-    }, { skipLoading: true })
+    const params: Record<string, string | number> = { customerId, mb005 }
+    const code = String(itemCode || '').trim()
+    if (code)
+      params.itemCode = code
+
+    const res: ApiResult<LotRule | null> = await http.get(
+      '/production/lotRule/getByParams',
+      params,
+      { skipLoading: true },
+    )
 
     if (res.code !== 200 || !res.data)
       return
@@ -108,13 +119,16 @@ const resolveMesLotContext = async (lotNo?: string) => {
 
   try {
     const mesLotRes: ApiResult<MesLot> = await http.get(
-      `/production/mesLot/getByLotNo/${targetLotNo}`,
+      `/production/mesLotActual/getByLotNo/${targetLotNo}`,
       undefined,
       { skipLoading: true },
     )
     if (mesLotRes.code === 200 && mesLotRes.data) {
       if (!form.customerId)
         form.customerId = mesLotRes.data.customerId
+      const productNo = String(mesLotRes.data.productNo || '').trim()
+      if (productNo)
+        contextProductNo.value = productNo
     }
   }
   catch {
@@ -123,9 +137,9 @@ const resolveMesLotContext = async (lotNo?: string) => {
 }
 
 const handleMb005Confirm = async () => {
-  if (!form.customerId)
+  if (!form.customerId || !contextProductNo.value)
     await resolveMesLotContext(form.lotNo)
-  await loadLotRule(form.customerId, form.mb005)
+  await loadLotRule(form.customerId, form.mb005, contextProductNo.value)
 }
 
 const init = async (id: number) => {
@@ -149,9 +163,9 @@ const init = async (id: number) => {
         mb005: res.data.mb005 || '',
         e10Code: res.data.e10Code || '',
       })
-      if (!form.customerId)
+      if (!form.customerId || !contextProductNo.value)
         await resolveMesLotContext(form.lotNo)
-      await loadLotRule(form.customerId, form.mb005)
+      await loadLotRule(form.customerId, form.mb005, contextProductNo.value)
     }
   }
   finally {
@@ -162,12 +176,100 @@ const init = async (id: number) => {
 const initItem = async (lotNo: string) => {
   form.lotNo = lotNo || ''
   form.mb005 = ''
+  contextProductNo.value = ''
   await resolveMesLotContext(form.lotNo)
   resetLotRule()
 }
 
 const clearLotRuleInvalid = () => {
   lotRuleInvalid.value = false
+}
+
+/** 从 OCR 文本行中挑出最可能的物料批 */
+const pickLotCodeFromOcr = (words: string[]) => {
+  const lines = words.map(w => w.trim()).filter(Boolean)
+  if (!lines.length)
+    return ''
+
+  const candidates: string[] = []
+  const pushUnique = (text: string) => {
+    const value = text.trim()
+    if (!value || candidates.includes(value))
+      return
+    candidates.push(value)
+  }
+
+  lines.forEach(pushUnique)
+  pushUnique(lines.join('\n'))
+  pushUnique(lines.join(''))
+  pushUnique(lines.join(' '))
+
+  if (lotRuleItems.length) {
+    const matched = candidates.find(text => validateLotCode(text, lotRuleItems).valid)
+    if (matched)
+      return matched
+  }
+
+  // 无规则匹配时：多行优先保留换行（批次规则常含换行段），单行直接取原文
+  return lines.length > 1 ? lines.join('\n') : lines[0]
+}
+
+const applyOcrLotCode = async (filePath: string) => {
+  ocrLoading.value = true
+  try {
+    const res = await textRecognition(filePath)
+    if (res?.error_code || res?.error_msg) {
+      toast.error(res.error_msg || `识别失败(${res.error_code})`)
+      return
+    }
+    const words = extractOcrWords(res)
+    if (!words.length) {
+      toast.error(res?.msg || '未识别到批号文字，请重新拍摄')
+      return
+    }
+    const lotCode = pickLotCodeFromOcr(words)
+    if (!lotCode) {
+      toast.error('未识别到批号文字，请重新拍摄')
+      return
+    }
+    form.lotCode = lotCode
+    clearLotRuleInvalid()
+    if (lotRuleItems.length) {
+      const check = validateLotCode(lotCode, lotRuleItems)
+      if (!check.valid) {
+        lotRuleInvalid.value = true
+        toast.show(check.message || '已填入识别结果，请核对是否符合批次规则')
+        return
+      }
+    }
+    toast.success('批号识别成功')
+  }
+  catch (e: any) {
+    toast.error(e?.message || e?.msg || '识别失败')
+  }
+  finally {
+    ocrLoading.value = false
+  }
+}
+
+const scanLotCodeByOcr = () => {
+  if (ocrLoading.value || btnLoading.value)
+    return
+  uni.chooseImage({
+    count: 1,
+    sizeType: ['compressed'],
+    sourceType: ['camera', 'album'],
+    success: (res) => {
+      const path = res.tempFilePaths?.[0]
+      if (path)
+        applyOcrLotCode(path)
+    },
+    fail: (err) => {
+      if (String(err?.errMsg || '').includes('cancel'))
+        return
+      toast.error('打开相机失败，请检查摄像头权限')
+    },
+  })
 }
 
 const navigateToLotRuleDetail = () => {
@@ -179,13 +281,16 @@ const navigateToLotRuleDetail = () => {
     query.push(`id=${lotRule.data.id}`)
   }
   else {
-    const customerId = form.customerId
     const mb005 = form.mb005
-    if (!customerId || !mb005) {
-      toast.error('缺少客户或类型信息，无法查看批次规则')
+    if (!mb005) {
+      toast.error('缺少类型信息，无法查看批次规则')
       return
     }
-    query.push(`customerId=${customerId}`, `mb005=${mb005}`)
+    query.push(`mb005=${mb005}`)
+    if (form.customerId)
+      query.push(`customerId=${form.customerId}`)
+    if (contextProductNo.value)
+      query.push(`itemCode=${encodeURIComponent(contextProductNo.value)}`)
   }
 
   uni.navigateTo({
@@ -290,12 +395,27 @@ onUnload(() => {
       />
     </wd-form-item>
     <wd-form-item title="物料批" prop="lotCode">
-      <wd-textarea
-        v-model="form.lotCode"
-        placeholder="请输入物料批"
-        auto-height
-        @input="clearLotRuleInvalid"
-      />
+      <view class="lot-code-field">
+        <wd-textarea
+          v-model="form.lotCode"
+          placeholder="请输入物料批，或拍照识别"
+          auto-height
+          @input="clearLotRuleInvalid"
+        />
+        <view
+          class="lot-code-field__scan"
+          :class="{ 'is-busy': ocrLoading }"
+          @click.stop="scanLotCodeByOcr"
+        >
+          <wd-loading v-if="ocrLoading" size="18px" />
+          <wd-icon
+            v-else
+            name="camera"
+            size="20px"
+            color="var(--wot-theme-color)"
+          />
+        </view>
+      </view>
     </wd-form-item>
     <wd-form-item title="罐装量采集次数" prop="gzlCount">
       <wd-input v-model="form.gzlCount" type="digit" />
@@ -321,5 +441,32 @@ onUnload(() => {
   padding: 16rpx 24rpx calc(16rpx + env(safe-area-inset-bottom));
   background: #fff;
   box-shadow: 0 -4rpx 16rpx rgba(31, 45, 61, 0.08);
+}
+
+.lot-code-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 12rpx;
+  width: 100%;
+}
+
+.lot-code-field :deep(.wd-textarea) {
+  flex: 1;
+  min-width: 0;
+}
+
+.lot-code-field__scan {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56rpx;
+  height: 56rpx;
+  margin-top: 4rpx;
+}
+
+.lot-code-field__scan.is-busy {
+  opacity: 0.7;
+  pointer-events: none;
 }
 </style>

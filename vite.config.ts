@@ -1,3 +1,4 @@
+import path from 'node:path'
 import Uni from '@uni-helper/plugin-uni'
 import { isMpWeixin } from '@uni-helper/uni-env'
 import UniHelperComponents from '@uni-helper/vite-plugin-uni-components'
@@ -20,6 +21,11 @@ export default defineConfig({
     port: 5137,
     strictPort: true,
   },
+  resolve: {
+    alias: {
+      tslib: path.resolve(__dirname, 'node_modules/tslib'),
+    },
+  },
   optimizeDeps: {
     exclude: ['@wot-ui/ui', 'uni-echarts'],
   },
@@ -31,11 +37,12 @@ export default defineConfig({
       dts: 'src/uni-pages.d.ts',
       subPackages: [
         'src/subPages',
-        'src/subEcharts',
         'src/subAsyncEcharts',
         'src/pagesProd',
         'src/pagesQc',
         'src/pagesRd',
+        'src/pagesE10',
+        'src/pagesHr',
       ],
       /**
        * 排除的页面，相对于 dir 和 subPackages

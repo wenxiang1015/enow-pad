@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import type { ApiResult } from '@/types/common/apiResult'
 import type { TableData } from '@/types/common/tableData'
-import type { ProductionProcessVerification } from '@/types/production/processVerification'
+import type { MesLotDayLine } from '@/types/production/mesLotDayLine'
 import type { ProductionInspection } from '@/types/production/productionInspection'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
 import { useGlobalToast } from '@/composables/useGlobalToast'
 import { useAuthStore } from '@/store/authStore'
-import { hasMaintainedInspectionArray } from '@/utils/mesLotInspectionArray'
-import { resolvePageQueryId } from '@/utils/pageContext'
+// import { hasMaintainedInspectionArray } from '@/utils/mesLotInspectionArray'
+import { dayLineContextDisplay, resolveDayLineId } from '@/utils/mesLotDayLineContext'
+import { resolvePageQueryParam } from '@/utils/pageContext'
 import http from '@/utils/request'
 
 definePage({
@@ -23,14 +24,14 @@ const btnLoading = ref(false)
 const total = ref(0)
 const dataArray = ref<ProductionInspection[]>([])
 const scExceptionRecoveryUsers = ref<string[]>([])
-const processContext = reactive<ProductionProcessVerification>({})
+const processContext = reactive<MesLotDayLine>({})
 
 const queryParams = reactive({
   pageNum: 1,
   pageSize: 10,
   equipmentNo: '',
   lotNo: '',
-  verificationId: undefined as number | undefined,
+  lotDayId: undefined as number | undefined,
 })
 
 const isExceptionRecoveryUser = computed(() => {
@@ -40,13 +41,7 @@ const isExceptionRecoveryUser = computed(() => {
   return scExceptionRecoveryUsers.value.includes(nickName)
 })
 
-const contextDisplay = computed(() => ({
-  equipmentNo: processContext.equipmentNo || '-',
-  lotNo: processContext.lotNo || '-',
-  batchNumber: processContext.batchNumber || '-',
-  itemCode: processContext.itemCode || '-',
-  itemName: processContext.itemName || '-',
-}))
+const contextDisplay = computed(() => dayLineContextDisplay(processContext))
 
 const remarkDisplay = (row: ProductionInspection) => {
   const text = String(row?.remark ?? '').trim()
@@ -117,28 +112,34 @@ const pageChange = async (e: { value: number }) => {
   await getList()
 }
 
-const applyVerification = async (item: ProductionProcessVerification) => {
+const applyDayLine = async (item: MesLotDayLine) => {
   if (!item?.id)
     return
   Object.assign(processContext, item)
-  queryParams.equipmentNo = String(item.equipmentNo ?? '').trim()
+  queryParams.equipmentNo = String(item.lineNo ?? '').trim()
   queryParams.lotNo = String(item.lotNo ?? '').trim()
-  queryParams.verificationId = item.id
+  queryParams.lotDayId = item.id
   await handleQuery()
 }
 
-const loadVerificationById = async (id: number) => {
+const loadDayLineById = async (id: number) => {
   try {
-    const res = await http.get<ApiResult<ProductionProcessVerification>>(`/production/verification/${id}`)
+    const res = await http.get<ApiResult<MesLotDayLine>>(`/production/mesLotDayLine/${id}`)
     if (res.code === 200 && res.data)
-      await applyVerification(res.data)
+      await applyDayLine(res.data)
     else
-      toast.error(res.msg || '加载生产过程信息失败')
+      toast.error(res.msg || '加载线长报工信息失败')
   }
   catch (err) {
-    console.error('[productionInspection] load verification failed', err)
-    toast.error('加载生产过程信息失败')
+    console.error('[productionInspection] load day line failed', err)
+    toast.error('加载线长报工信息失败')
   }
+}
+
+const applyDayLinePayload = async (payload: MesLotDayLine | number) => {
+  const id = resolveDayLineId(payload)
+  if (id)
+    await loadDayLineById(id)
 }
 
 const navigateToSave = async (row?: ProductionInspection) => {
@@ -151,24 +152,25 @@ const navigateToSave = async (row?: ProductionInspection) => {
     })
     return
   }
-  const itemCode = String(processContext.itemCode ?? '').trim()
-  if (!itemCode) {
-    toast.error('缺少产品代码')
-    return
-  }
-  try {
-    const res = await http.get<ApiResult<{ itemArray?: string }>>(`/production/item/code/${encodeURIComponent(itemCode)}`)
-    if (res.code !== 200 || !hasMaintainedInspectionArray(res.data?.itemArray)) {
-      toast.error('请先维护产品检验项目')
-      return
-    }
-  }
-  catch {
-    toast.error('检验项目校验失败')
-    return
-  }
+  // 暂不校验产品检验项目，仅填备注即可；后续若恢复项目巡检再打开
+  // const itemCode = String(processContext.productNo ?? '').trim()
+  // if (!itemCode) {
+  //   toast.error('缺少产品代码')
+  //   return
+  // }
+  // try {
+  //   const res = await http.get<ApiResult<{ itemArray?: string }>>(`/production/item/code/${encodeURIComponent(itemCode)}`)
+  //   if (res.code !== 200 || !hasMaintainedInspectionArray(res.data?.itemArray)) {
+  //     toast.error('请先维护产品检验项目')
+  //     return
+  //   }
+  // }
+  // catch {
+  //   toast.error('检验项目校验失败')
+  //   return
+  // }
   uni.navigateTo({
-    url: `/pagesProd/mesLot/inspection/save?verificationId=${processContext.id ?? ''}`,
+    url: `/pagesProd/mesLot/inspection/save?lotDayId=${processContext.id ?? ''}`,
     success: (res) => {
       if (processContext.id)
         res.eventChannel.emit('initItem', { ...processContext })
@@ -211,16 +213,17 @@ onLoad((options) => {
   const instance = getCurrentInstance() as any
   const pageVm = instance?.proxy as any
   eventChannel = pageVm?.getOpenerEventChannel?.() ?? null
-  eventChannel?.on('init', applyVerification)
+  eventChannel?.on('init', applyDayLinePayload)
 
-  const id = resolvePageQueryId(options as Record<string, unknown>)
-  if (id)
-    void loadVerificationById(id)
+  const lotDayId = resolvePageQueryParam(options as Record<string, unknown>, 'lotDayId')
+    || resolvePageQueryParam(options as Record<string, unknown>, 'id')
+  if (lotDayId)
+    void loadDayLineById(lotDayId)
 })
 
 onUnload(() => {
   uni.$off('refreshProductionInspection', getList)
-  eventChannel?.off('init', applyVerification)
+  eventChannel?.off('init', applyDayLinePayload)
   eventChannel = null
 })
 </script>

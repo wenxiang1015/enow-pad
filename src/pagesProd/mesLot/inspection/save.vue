@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { ApiResult } from '@/types/common/apiResult'
 import type { MesLotDayLine } from '@/types/production/mesLotDayLine'
-import type { ProductionProcessVerification } from '@/types/production/processVerification'
 import type { ProductionInspection } from '@/types/production/productionInspection'
 import type { InspectionStandardItem, ProductionInspectionItem } from '@/utils/mesLotInspectionArray'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
@@ -9,11 +8,11 @@ import { useGlobalLoading } from '@/composables/useGlobalLoading'
 import { useGlobalToast } from '@/composables/useGlobalToast'
 import { useAuthStore } from '@/store/authStore'
 import {
-  buildProductionInspectionItems,
+  // buildProductionInspectionItems,
   formatBcpLotCodes,
   formatShiftText,
-  parseInspectionArrayRaw,
-  parseProductionInspectionItemArray,
+  // parseInspectionArrayRaw,
+  // parseProductionInspectionItemArray,
 } from '@/utils/mesLotInspectionArray'
 import { resolvePageQueryId, resolvePageQueryParam } from '@/utils/pageContext'
 import http from '@/utils/request'
@@ -31,17 +30,18 @@ const loading = useGlobalLoading()
 const authStore = useAuthStore()
 const btnLoading = ref(false)
 
-const formatLimit = (limit?: string, unit?: string) => {
-  const v = String(limit ?? '').trim()
-  if (!v)
-    return '-'
-  const u = String(unit ?? '').trim()
-  return u ? `${v}${u}` : v
-}
+// 恢复检验项目表时再启用
+// const formatLimit = (limit?: string, unit?: string) => {
+//   const v = String(limit ?? '').trim()
+//   if (!v)
+//     return '-'
+//   const u = String(unit ?? '').trim()
+//   return u ? `${v}${u}` : v
+// }
 
 const form = reactive<ProductionInspection>({
   id: undefined,
-  verificationId: undefined,
+  lotDayId: undefined,
   equipmentNo: '',
   lotNo: '',
   itemCode: '',
@@ -67,16 +67,16 @@ const headerDisplay = computed(() => ({
   bcpLotCodes: formatBcpLotCodes(dayLine.bcpArray) || '-',
 }))
 
-const applyVerificationContext = (item: ProductionProcessVerification) => {
+const applyDayLineContext = (item: MesLotDayLine) => {
   const nickName = String(authStore.user?.nickName ?? '').trim()
   Object.assign(form, {
     id: undefined,
-    verificationId: item.id,
-    equipmentNo: item.equipmentNo || '',
+    lotDayId: item.id,
+    equipmentNo: item.lineNo || '',
     lotNo: item.lotNo || '',
-    itemCode: item.itemCode || '',
-    itemName: item.itemName || '',
-    batchNumber: item.batchNumber || '',
+    itemCode: item.productNo || '',
+    itemName: item.productName || '',
+    batchNumber: item.lotCode || '',
     createBy: nickName,
     remark: '',
   })
@@ -90,40 +90,41 @@ const loadDayLine = async (dayLineId?: number) => {
     Object.assign(dayLine, res.data)
 }
 
-const loadItemStandards = async (itemCode?: string) => {
-  const code = String(itemCode ?? '').trim()
-  if (!code) {
-    standardItems.value = []
-    itemArray.value = []
-    return
-  }
-  const res = await http.get<ApiResult<{ itemArray?: string }>>(`/production/item/code/${encodeURIComponent(code)}`)
-  if (res.code === 200 && res.data) {
-    standardItems.value = parseInspectionArrayRaw(res.data.itemArray)
-    itemArray.value = buildProductionInspectionItems(standardItems.value)
-  }
-  else {
-    standardItems.value = []
-    itemArray.value = []
-  }
+/** 暂不加载/校验检验项目，仅填备注；后续恢复时取消注释 */
+const loadItemStandards = async (_itemCode?: string) => {
+  standardItems.value = []
+  itemArray.value = []
+  // const code = String(itemCode ?? '').trim()
+  // if (!code) {
+  //   standardItems.value = []
+  //   itemArray.value = []
+  //   return
+  // }
+  // const res = await http.get<ApiResult<{ itemArray?: string }>>(`/production/item/code/${encodeURIComponent(code)}`)
+  // if (res.code === 200 && res.data) {
+  //   standardItems.value = parseInspectionArrayRaw(res.data.itemArray)
+  //   itemArray.value = buildProductionInspectionItems(standardItems.value)
+  // }
+  // else {
+  //   standardItems.value = []
+  //   itemArray.value = []
+  // }
 }
 
-const initItem = async (item: ProductionProcessVerification) => {
+const initItem = async (item: MesLotDayLine) => {
   if (!item.id) {
-    toast.error('缺少生产过程确认记录')
+    toast.error('缺少线长报工记录')
     return
   }
-  applyVerificationContext(item)
+  applyDayLineContext(item)
   loading.loading('加载中...')
   try {
-    await Promise.all([
-      loadDayLine(item.mesLotDayLineId),
-      loadItemStandards(item.itemCode),
-    ])
-    if (!standardItems.value.length) {
-      toast.error('请先维护产品检验项目')
-      setTimeout(() => uni.navigateBack(), 800)
-    }
+    await loadDayLine(item.id)
+    // await loadItemStandards(item.productNo)
+    // if (!standardItems.value.length) {
+    //   toast.error('请先维护产品检验项目')
+    //   setTimeout(() => uni.navigateBack(), 800)
+    // }
   }
   finally {
     loading.close()
@@ -139,24 +140,22 @@ const initById = async (id: number) => {
       return
     }
     Object.assign(form, res.data)
-    const verificationRes = await http.get<ApiResult<ProductionProcessVerification>>(`/production/verification/${res.data.verificationId}`)
-    if (verificationRes.code === 200 && verificationRes.data)
-      await loadDayLine(verificationRes.data.mesLotDayLineId)
-    await loadItemStandards(form.itemCode)
-    const saved = parseProductionInspectionItemArray(res.data.itemArray)
-    itemArray.value = buildProductionInspectionItems(standardItems.value, saved)
+    await loadDayLine(res.data.lotDayId)
+    // await loadItemStandards(form.itemCode)
+    // const saved = parseProductionInspectionItemArray(res.data.itemArray)
+    // itemArray.value = buildProductionInspectionItems(standardItems.value, saved)
   }
   finally {
     loading.close()
   }
 }
 
-const loadVerificationById = async (verificationId: number) => {
-  const res = await http.get<ApiResult<ProductionProcessVerification>>(`/production/verification/${verificationId}`)
+const loadDayLineById = async (lotDayId: number) => {
+  const res = await http.get<ApiResult<MesLotDayLine>>(`/production/mesLotDayLine/${lotDayId}`)
   if (res.code === 200 && res.data)
     await initItem(res.data)
   else
-    toast.error(res.msg || '加载生产过程信息失败')
+    toast.error(res.msg || '加载线长报工信息失败')
 }
 
 const submit = async () => {
@@ -165,14 +164,14 @@ const submit = async () => {
     toast.error('用户信息异常，请重新登录')
     return
   }
-  if (!form.verificationId) {
-    toast.error('缺少确认记录，无法提交巡检')
+  if (!form.lotDayId) {
+    toast.error('缺少线长报工记录，无法提交巡检')
     return
   }
-  if (!standardItems.value.length) {
-    toast.error('请先维护产品检验项目')
-    return
-  }
+  // if (!standardItems.value.length) {
+  //   toast.error('请先维护产品检验项目')
+  //   return
+  // }
 
   // for (const item of itemArray.value) {
   //   if (!String(item.value ?? '').trim()) {
@@ -184,14 +183,16 @@ const submit = async () => {
   btnLoading.value = true
   try {
     const payload: ProductionInspection = {
-      verificationId: form.verificationId,
-      itemArray: JSON.stringify(itemArray.value.map(item => ({
-        label: item.label,
-        upperLimit: String(item.upperLimit ?? '').trim(),
-        lowerLimit: String(item.lowerLimit ?? '').trim(),
-        value: String(item.value ?? '').trim(),
-        unit: String(item.unit ?? '').trim(),
-      }))),
+      lotDayId: form.lotDayId,
+      // 暂不提交检验项目明细，仅备注
+      // itemArray: JSON.stringify(itemArray.value.map(item => ({
+      //   label: item.label,
+      //   upperLimit: String(item.upperLimit ?? '').trim(),
+      //   lowerLimit: String(item.lowerLimit ?? '').trim(),
+      //   value: String(item.value ?? '').trim(),
+      //   unit: String(item.unit ?? '').trim(),
+      // }))),
+      itemArray: '[]',
       remark: String(form.remark ?? '').trim(),
     }
     const res: ApiResult<unknown> = form.id
@@ -235,9 +236,9 @@ onLoad((options) => {
     return
   }
 
-  const verificationId = resolvePageQueryParam(options as Record<string, unknown>, 'verificationId')
-  if (verificationId)
-    void loadVerificationById(verificationId)
+  const lotDayId = resolvePageQueryParam(options as Record<string, unknown>, 'lotDayId')
+  if (lotDayId)
+    void loadDayLineById(lotDayId)
 })
 
 onUnload(() => {
@@ -285,6 +286,7 @@ onUnload(() => {
       </wd-form-item>
     </wd-form>
 
+    <!-- 暂不展示检验项目，仅填备注；后续恢复时取消注释
     <view class="section-title">
       巡检项目
     </view>
@@ -311,6 +313,7 @@ onUnload(() => {
         </template>
       </wd-table-column>
     </wd-table>
+    -->
 
     <wd-form :model="form" :title-width="120">
       <wd-form-item title="备注" prop="remark">

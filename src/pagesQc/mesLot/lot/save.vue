@@ -189,7 +189,7 @@ const handleMb005Confirm = async () => {
     form.itemCode = ''
   if (!form.customerId && form.lotNo) {
     try {
-      const mesLotRes: ApiResult<MesLot> = await http.get(`/production/mesLot/getByLotNo/${form.lotNo}`, undefined, { skipLoading: true })
+      const mesLotRes: ApiResult<MesLot> = await http.get(`/production/mesLotActual/getByLotNo/${form.lotNo}`, undefined, { skipLoading: true })
       if (mesLotRes.code === 200 && mesLotRes.data) {
         Object.assign(currentMesLot, mesLotRes.data)
         if (mesLotRes.data.customerId)
@@ -212,7 +212,7 @@ const resolveProductNo = async (mesLotDayLine?: MesLotDayLine) => {
     return
 
   try {
-    const mesLotRes: ApiResult<MesLot> = await http.get(`/production/mesLot/getByLotNo/${form.lotNo}`, undefined, { skipLoading: true })
+    const mesLotRes: ApiResult<MesLot> = await http.get(`/production/mesLotActual/getByLotNo/${form.lotNo}`, undefined, { skipLoading: true })
     if (mesLotRes.code === 200 && mesLotRes.data) {
       Object.assign(currentMesLot, mesLotRes.data)
       if (!productNo.value && mesLotRes.data.productNo)
@@ -293,7 +293,7 @@ const initItem = async (lotNo: string) => {
 
   form.mb005 = ''
   try {
-    const mesLotRes: ApiResult<MesLot> = await http.get(`/production/mesLot/getByLotNo/${lotNo}`, undefined, { skipLoading: true })
+    const mesLotRes: ApiResult<MesLot> = await http.get(`/production/mesLotActual/getByLotNo/${lotNo}`, undefined, { skipLoading: true })
     if (mesLotRes.code === 200 && mesLotRes.data) {
       Object.assign(currentMesLot, mesLotRes.data)
       form.customerId = mesLotRes.data.customerId

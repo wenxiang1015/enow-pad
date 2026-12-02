@@ -7,6 +7,7 @@ export interface MesLotDayLineInspectionItem {
 export interface MesLotDayLine {
   id?: number
   lotNo?: string
+  lotId?: number
   lotCode?: string
   workDate?: string
   sailings?: string
@@ -36,10 +37,14 @@ export interface MesLotDayLine {
   scheduleCode?: string
   factory?: string
   wipTime?: string
+  /** 品号（列表 SQL 别名 itemCode） */
+  itemCode?: string
   productNo?: string
   customerNo?: string
   processNo?: string
   opNo?: string
+  /** 数量等扩展字段 */
+  nums?: number | string
   status?: string
   instanceId?: string
   actDefConfigId?: string

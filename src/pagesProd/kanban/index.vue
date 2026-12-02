@@ -179,28 +179,28 @@ const applyBoardRow = (row?: ProductionKanban) => {
     Object.assign(board, row)
 }
 
-const loadRelatedData = async (processId?: number, lotNo?: string) => {
+const loadRelatedData = async (lotDayId?: number, lotNo?: string) => {
   inspections.value = []
   exceptions.value = []
   workReports.value = []
   equipments.value = []
 
-  if (!processId)
+  if (!lotDayId)
     return
 
   const [inspectionRes, exceptionRes, workReportRes] = await Promise.all([
     http.get<TableData<ProductionInspection>>('/sc/productionInspection/list', {
-      verificationId: processId,
+      lotDayId,
       pageNum: 1,
       pageSize: 20,
     }),
     http.get<TableData<EquipmentExceptionRecord>>('/sc/equipmentExceptionRecord/list', {
-      verificationId: processId,
+      lotDayId,
       pageNum: 1,
       pageSize: 20,
     }),
     http.get<TableData<WorkReportForm>>('/sc/workReport/list', {
-      verificationId: processId,
+      lotDayId,
       pageNum: 1,
       pageSize: 5,
     }),
@@ -245,7 +245,7 @@ const loadBoardData = async () => {
     })
     const row = res?.code === 200 ? res.data?.[0] : undefined
     applyBoardRow(row)
-    await loadRelatedData(row?.processId, row?.lotNo)
+    await loadRelatedData(dayLineId, row?.lotNo)
   }
   catch (err) {
     console.error('[kanban] load board data failed', err)
@@ -481,7 +481,7 @@ onPullDownRefresh(handleRefresh)
 
         <view class="kanban-panel">
           <view class="kanban-panel__title">
-            设备异常
+            异常
           </view>
           <view v-if="exceptions.length" class="kanban-records">
             <view

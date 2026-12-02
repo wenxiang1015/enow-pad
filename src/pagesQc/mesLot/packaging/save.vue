@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { ApiResult } from '@/types/common/apiResult'
 import type { Options } from '@/types/common/options'
-import type { SimpleFileItem } from '@/types/common/simpleFileItem'
 import type { JcXmItem } from '@/types/qc/jcXmItem'
 import type { PackagingProtection } from '@/types/qc/packagingProtection'
 import { useGlobalLoading } from '@/composables/useGlobalLoading'
@@ -51,55 +50,6 @@ const stagePickerValue = computed({
   },
 })
 
-const isOssUrl = (url?: string) => {
-  if (!url || typeof url !== 'string')
-    return false
-  const value = url.trim()
-  if (!value)
-    return false
-  if (/^(?:blob:|file:|data:)/i.test(value))
-    return false
-  return /^https?:\/\//i.test(value)
-}
-
-const parseImageUrls = (value?: unknown): SimpleFileItem[] => {
-  if (!value)
-    return []
-  if (Array.isArray(value)) {
-    return value
-      .map((item, index) => {
-        if (typeof item === 'string')
-          return { name: `image-${index + 1}`, url: item.trim() }
-        return {
-          name: item?.name || `image-${index + 1}`,
-          url: String(item?.url || '').trim(),
-        }
-      })
-      .filter(item => isOssUrl(item.url))
-  }
-  if (typeof value === 'string') {
-    return value
-      .split(',')
-      .map(item => item.trim())
-      .filter(isOssUrl)
-      .map((url, index) => ({
-        name: `image-${index + 1}`,
-        url,
-      }))
-  }
-  return []
-}
-
-const toImgsString = (value?: unknown): string =>
-  parseImageUrls(value).map(item => item.url).join(',')
-
-const imgsList = computed({
-  get: () => parseImageUrls(form.imgs),
-  set: (val: SimpleFileItem[]) => {
-    form.imgs = toImgsString(val)
-  },
-})
-
 const showConclusion = (row: any) => {
   currentRow.value = row
   showConclusionPicker.value = true
@@ -133,7 +83,7 @@ const confirmJcXmItem = (ids: number[]) => {
         standard: item.standard,
         method: item.method,
         frequency: item.frequency,
-        imgs: parseImageUrls(item.imgs),
+        imgs: item.imgs || '',
         packagingDesc: '',
         conclusion: null,
         nums: null,
@@ -162,19 +112,15 @@ const init = async (id: number) => {
       form.lotNo = data.lotNo || ''
       form.lotCode = data.lotCode || ''
       form.stage = data.stage || ''
-      form.imgs = toImgsString(data.imgs || '')
+      form.imgs = data.imgs || ''
       form.remark = data.remark || ''
       form.status = data.status
       itemArray.length = 0
       if (data.itemArray) {
         try {
           const rows = JSON.parse(data.itemArray)
-          if (Array.isArray(rows)) {
-            itemArray.push(...rows.map((row: any) => ({
-              ...row,
-              imgs: parseImageUrls(row?.imgs),
-            })))
-          }
+          if (Array.isArray(rows))
+            itemArray.push(...rows)
         }
         catch {
           itemArray.length = 0
@@ -193,18 +139,14 @@ const submit = async () => {
   }
   btnLoading.value = true
   try {
-    const submitItems = itemArray.map(row => ({
-      ...row,
-      imgs: toImgsString(row.imgs),
-    }))
     const params: PackagingProtection = {
       id: form.id,
       lotNo: form.lotNo,
       lotCode: form.lotCode,
       stage: form.stage,
-      imgs: toImgsString(form.imgs),
+      imgs: form.imgs || '',
       remark: form.remark,
-      itemArray: JSON.stringify(submitItems),
+      itemArray: JSON.stringify(itemArray),
     }
     const res: ApiResult<any> = await http.put('/qc/packagingProtection', params)
     if (res.code === 200) {
@@ -340,7 +282,7 @@ onUnload(() => {
       <view class="imgs-panel__label">
         不良图例
       </view>
-      <ImageUpload v-model="imgsList" />
+      <ImageUpload v-model="form.imgs" />
     </view>
 
     <view class="bottom-btn">

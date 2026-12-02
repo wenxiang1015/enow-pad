@@ -149,6 +149,27 @@ export const formatDateParam = (value: string | number | undefined | null) => {
   return str.slice(0, 10)
 }
 
+/**
+ * 按当前时间推断报工日期/班次：
+ * 08:30 ~ 20:30 白班；20:30 ~ 次日 08:30 晚班（凌晨跨日归属前一天）
+ */
+export const inferWorkShiftFromNow = (): { workDate: string, sailings: '0' | '1' } => {
+  const now = new Date()
+  const minutes = now.getHours() * 60 + now.getMinutes()
+  const dayShiftStart = 8 * 60 + 30
+  const nightShiftStart = 20 * 60 + 30
+  const formatDateOnly = (date: Date) => dayjs(date).format('YYYY-MM-DD')
+
+  if (minutes >= nightShiftStart)
+    return { workDate: formatDateOnly(now), sailings: '1' }
+  if (minutes < dayShiftStart) {
+    const prev = new Date(now)
+    prev.setDate(prev.getDate() - 1)
+    return { workDate: formatDateOnly(prev), sailings: '1' }
+  }
+  return { workDate: formatDateOnly(now), sailings: '0' }
+}
+
 /** 表单日期值转为 wd-datetime-picker 所需的时间戳 */
 export const toDatePickerValue = (value: string | number | undefined | null): string | number => {
   if (value === undefined || value === null || value === '')

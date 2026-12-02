@@ -130,6 +130,21 @@ export const findNextUnoperatedColIndex = (
   return colArray.length - 1
 }
 
+/** 当前列之前最近一次已填写的时间列，用作填写参考 */
+export const findPrevOperatedColIndex = (
+  colArray: QcMaterialTestColItem[],
+  currentIndex: number | null,
+  hasValueAtCol: (colIndex: number) => boolean,
+): number | null => {
+  if (currentIndex == null || currentIndex <= 0)
+    return null
+  for (let i = currentIndex - 1; i >= 0; i--) {
+    if (columnIsOperated(colArray[i], i, hasValueAtCol))
+      return i
+  }
+  return null
+}
+
 const PASS_VALUE = '\u5408\u683C'
 
 export const fillXrxColumnOk = (
