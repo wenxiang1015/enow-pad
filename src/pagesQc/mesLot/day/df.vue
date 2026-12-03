@@ -2,7 +2,6 @@
 /* eslint-disable ts/no-use-before-define */
 import type { ApiResult } from '@/types/common/apiResult'
 import type { Options } from '@/types/common/options'
-import type { SimpleFileItem } from '@/types/common/simpleFileItem'
 import type { E10ArrivalItem } from '@/types/e10/e10ArrivalItem'
 import type { MesLot } from '@/types/production/mesLot'
 import type { MesLotDayLine } from '@/types/production/mesLotDayLine'
@@ -92,7 +91,15 @@ const typeOptions = [
 const conclusionOptions: Options[] = [
   { label: '符合', value: '符合' },
   { label: '不符合', value: '不符合' },
+  { label: '不涉及', value: '不涉及' },
 ]
+const resultColor = (value?: string) => {
+  if (value === '符合')
+    return 'var(--wot-success-main)'
+  if (value === '不涉及')
+    return 'var(--wot-text-secondary)'
+  return 'var(--wot-danger-main)'
+}
 const hgOptions: Options[] = [
   { label: '合格', value: '合格' },
   { label: '不合格', value: '不合格' },
@@ -287,44 +294,6 @@ const getMesLotDayLineJsonKey = (type: string): MesLotDayLineJsonKey => {
   }
   return keyMap[type] ?? 'openJson'
 }
-
-const parseImageUrls = (value?: string): SimpleFileItem[] => {
-  if (!value?.trim())
-    return []
-  let urls: string[] = []
-  if (value.startsWith('[')) {
-    try {
-      const parsed = JSON.parse(value)
-      if (Array.isArray(parsed)) {
-        urls = parsed.map(item => (typeof item === 'string' ? item : String(item?.url || ''))).filter(Boolean)
-      }
-    }
-    catch {
-      urls = value.split(',').map(item => item.trim()).filter(Boolean)
-    }
-  }
-  else {
-    urls = value.split(',').map(item => item.trim()).filter(Boolean)
-  }
-  return urls.map((url, index) => ({
-    name: url.split('/').pop() || `image_${index}`,
-    url,
-  }))
-}
-
-const containerBatchImgsList = computed({
-  get: () => parseImageUrls(form.containerBatchImgs),
-  set: (val: SimpleFileItem[]) => {
-    form.containerBatchImgs = val.map(item => item.url).filter(Boolean).join(',')
-  },
-})
-
-const boxBatchImgsList = computed({
-  get: () => parseImageUrls(form.boxBatchImgs),
-  set: (val: SimpleFileItem[]) => {
-    form.boxBatchImgs = val.map(item => item.url).filter(Boolean).join(',')
-  },
-})
 
 const resetFirstFormExtra = () => {
   form.boxUpperLimit = ''
@@ -638,18 +607,46 @@ const restoreBcpArray = (array: any[]) => {
   }
 }
 
+const loadRecentBcpLotCodes = async (itemCode: string) => {
+  const res: any = await http.get('/production/mesLotDayLine/recentBcpLotCodes', { itemCode }, { skipLoading: true })
+  const list = Array.isArray(res) ? res : res?.data
+  return Array.isArray(list) ? list.map(code => String(code ?? '').trim()).filter(Boolean) : []
+}
+
 const loadSemiLotList = async () => {
   semiLotList.length = 0
   const moNo = currentMesLot.scheduleCode
-  if (!moNo)
-    return
-  const res: any = await http.get('/e10/allIssueReceiptD', { moNo }, { skipLoading: true })
-  const list: E10ArrivalItem[] = Array.isArray(res) ? res : res?.data || []
-  const filtered = list.filter(item =>
-    String(item.mb005) === '103'
-    && String(item.docNo ?? '').startsWith('56'),
-  )
-  semiLotList.push(...filtered)
+  if (moNo) {
+    const res: any = await http.get('/e10/allIssueReceiptD', { moNo }, { skipLoading: true })
+    const list: E10ArrivalItem[] = Array.isArray(res) ? res : res?.data || []
+    semiLotList.push(...list.filter(item =>
+      String(item.mb005) === '103'
+      && String(item.docNo ?? '').startsWith('56'),
+    ))
+  }
+
+  const itemCodes = new Set<string>()
+  for (const item of semiLotList) {
+    const itemCode = String(item.itemCode ?? '').trim()
+    if (itemCode)
+      itemCodes.add(itemCode)
+  }
+  for (const item of bcpList) {
+    const itemCode = String(item.md003 ?? '').trim()
+    if (itemCode)
+      itemCodes.add(itemCode)
+  }
+
+  const existLotCodes = new Set(semiLotList.map(item => String(item.lotCode ?? '').trim()).filter(Boolean))
+  for (const itemCode of itemCodes) {
+    const lotCodes = await loadRecentBcpLotCodes(itemCode)
+    for (const lotCode of lotCodes) {
+      if (existLotCodes.has(lotCode))
+        continue
+      existLotCodes.add(lotCode)
+      semiLotList.push({ lotCode, itemCode })
+    }
+  }
 }
 
 const buildJhlArray = () => {
@@ -1071,7 +1068,7 @@ onUnload(() => {
       >
         <template #value="{ row }">
           <view :class="{ 'page-mes-df__readonly': isFormReadonly }" @click="!isFormReadonly && selectOptions(row)">
-            <text v-if="row.value" :style="{ color: row.value === '符合' ? 'var(--wot-success-main)' : 'var(--wot-danger-main)' }">
+            <text v-if="row.value" :style="{ color: resultColor(row.value) }">
               {{ row.value }}
             </text>
             <text v-else :style="{ color: 'var(--wot-text-secondary)' }">
@@ -1130,7 +1127,7 @@ onUnload(() => {
       >
         <template #value="{ row }">
           <view @click="selectOptions(row)">
-            <text v-if="row.value" :style="{ color: row.value === '符合' ? 'var(--wot-success-main)' : 'var(--wot-danger-main)' }">
+            <text v-if="row.value" :style="{ color: resultColor(row.value) }">
               {{ row.value }}
             </text>
             <text v-else :style="{ color: 'var(--wot-text-secondary)' }">
@@ -1357,10 +1354,10 @@ onUnload(() => {
           </wd-form-item>
         </view>
         <wd-form-item title="容器批号信息" prop="containerBatchImgs">
-          <ImageUpload v-model="containerBatchImgsList" />
+          <ImageUpload v-model="form.containerBatchImgs" />
         </wd-form-item>
         <wd-form-item title="花盒批号信息" prop="boxBatchImgs">
-          <ImageUpload v-model="boxBatchImgsList" />
+          <ImageUpload v-model="form.boxBatchImgs" />
         </wd-form-item>
         <wd-form-item title="最终结论" prop="finalConclusion">
           <view

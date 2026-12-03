@@ -1,4 +1,4 @@
-/** ´´½¨ÁìÁÏµ¥Ç°µÄÔ¤ÅÅ½á¹û */
+/** åˆ›å»ºé¢†æ–™å•å‰çš„é¢„æ’ç»“æœ */
 export interface MesMaterialIssuePlanLine {
   itemCode?: string
   itemName?: string
@@ -7,13 +7,13 @@ export interface MesMaterialIssuePlanLine {
   warehouseCode?: string
   warehouseName?: string
   binCode?: string
-  /** ±¾´ÎÉêÇëÊıÁ¿ */
+  /** æœ¬æ¬¡ç”³è¯·æ•°é‡ */
   qty?: number | string
-  /** ´ıÁìÊıÁ¿ */
+  /** å¾…é¢†æ•°é‡ */
   needQty?: number | string
-  /** ĞèÁìÓÃÁ¿ */
+  /** éœ€é¢†ç”¨é‡ */
   requIncludeMultQty?: number | string
-  /** ÒÑÁìÓÃÁ¿ */
+  /** å·²é¢†ç”¨é‡ */
   issuedQty?: number | string
   ineffectiveDate?: string
   unitCode?: string

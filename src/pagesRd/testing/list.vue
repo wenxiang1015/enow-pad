@@ -9,6 +9,7 @@ import { useGlobalToast } from '@/composables/useGlobalToast'
 import { useIsLandscape } from '@/composables/useIsLandscape'
 import { ensureBluetoothScanReady } from '@/utils/bluetoothScan'
 import http, { forceHideLoading } from '@/utils/request'
+import { scanCode } from '@/utils/scanCode'
 import { formatDateParam, getDictLabel, getDictOptions, getOptionsLabel, navTo } from '@/utils/tools'
 
 definePage({
@@ -198,7 +199,7 @@ const parseScanId = (raw: string): number | null => {
 
 const handleScan = async () => {
   try {
-    const res = await uni.scanCode({
+    const res = await scanCode({
       scanType: ['qrCode', 'barCode'],
     })
     const id = parseScanId(res?.result || '')

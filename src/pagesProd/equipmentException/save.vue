@@ -12,6 +12,7 @@ import { useGlobalToast } from '@/composables/useGlobalToast'
 import { useAuthStore } from '@/store/authStore'
 import { readStorageContext, resolvePageQueryId, resolvePageQueryParam } from '@/utils/pageContext'
 import http from '@/utils/request'
+import { scanCode } from '@/utils/scanCode'
 import { getOptionsLabel, toDatePickerValue } from '@/utils/tools'
 
 definePage({
@@ -212,7 +213,7 @@ const matchEquipmentByScanCode = (scanCode: string) => {
 const scanSelectEquipment = async () => {
   try {
     await loadEquipmentOptions()
-    const res = await uni.scanCode({
+    const res = await scanCode({
       scanType: ['qrCode', 'barCode'],
     })
     const rawCode = String(res?.result || '').trim()

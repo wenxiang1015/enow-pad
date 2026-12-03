@@ -8,6 +8,7 @@ import { useGlobalToast } from '@/composables/useGlobalToast'
 import { useIsLandscape } from '@/composables/useIsLandscape'
 import { ensureBluetoothScanReady } from '@/utils/bluetoothScan'
 import http from '@/utils/request'
+import { scanCode } from '@/utils/scanCode'
 import { getOptionsLabel, hasPerms, navTo } from '@/utils/tools'
 
 definePage({
@@ -99,10 +100,21 @@ const scanQrCode = async () => {
     toast.error('打印机未连接')
     return
   }
-  const res = await uni.scanCode()
-  if (res.errMsg === 'scanCode:ok') {
-    const arr = res.result.split('#')
+  try {
+    const res = await scanCode({
+      scanType: ['barCode', 'qrCode'],
+    })
+    const raw = String(res.result || '').trim()
+    if (!raw)
+      return
+    const arr = raw.split('#')
     navTo(`/pagesQc/arrived/save?itemCode=${arr[0]}&lotCode=${arr[1]}`)
+  }
+  catch (error: unknown) {
+    const errMsg = (error as { errMsg?: string })?.errMsg || ''
+    if (errMsg.includes('cancel'))
+      return
+    toast.error('扫码失败')
   }
 }
 

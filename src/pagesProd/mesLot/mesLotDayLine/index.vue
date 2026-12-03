@@ -310,7 +310,7 @@ const getList = async () => {
       sailings: queryParams.sailings === '' ? undefined : queryParams.sailings,
       mb005: queryParams.mb005 === '' ? undefined : queryParams.mb005,
     }
-    const res = await http.get<TableData<MesLotDayLine>>('/production/mesLotDayLine/myTaskList', params)
+    const res = await http.get<TableData<MesLotDayLine>>('/production/mesLotDayLine/list', params)
     dataArray.length = 0
     dataArray.push(...(res?.rows || []))
     total.value = res?.total || 0
@@ -519,28 +519,11 @@ const navigateToEquipmentException = (item: MesLotDayLine) => {
   })
 }
 
-const navigateToSave = (row: MesLotDayLine) => {
-  if (!row.id)
-    return
-  uni.navigateTo({ url: `/pagesProd/mesLot/mesLotDayLine/save?id=${row.id}` })
-}
-
-const navigateToCreate = (row: MesLotDayLine) => {
-  const workDate = row.workDate ? dayjs(row.workDate).format('YYYY-MM-DD') : ''
-  const query = [
-    ['lineNo', row.lineNo],
-    ['lotNo', row.lotNo],
-    ['workDate', workDate],
-    ['sailings', row.sailings],
-    ['itemCode', row.itemCode],
-    ['itemName', row.itemName],
-  ]
-    .filter(([, value]) => value !== undefined && value !== null && String(value) !== '')
-    .map(([key, value]) => `${key}=${encodeURIComponent(String(value))}`)
-    .join('&')
-  uni.navigateTo({
-    url: `/pagesProd/mesLot/mesLotDayLine/save?${query}`,
-  })
+const navigateToSave = (row?: MesLotDayLine) => {
+  const url = row?.id
+    ? `/pagesProd/mesLot/mesLotDayLine/save?id=${row.id}`
+    : '/pagesProd/mesLot/mesLotDayLine/save'
+  uni.navigateTo({ url })
 }
 
 const handleDelete = async (row: MesLotDayLine) => {
@@ -671,6 +654,9 @@ onPullDownRefresh(handleRefresh)
       {{ showSearch ? '收起筛选' : '展开筛选' }}
     </wd-button>
     <view class="show_search_actions">
+      <wd-button size="small" plain @click="navigateToSave()">
+        新增
+      </wd-button>
       <wd-button size="small" :loading="btnLoading" @click="handleQuery">
         刷新
       </wd-button>
@@ -969,12 +955,9 @@ onPullDownRefresh(handleRefresh)
         </view>
       </template>
     </wd-table-column>
-    <wd-table-column prop="id" label="操作" align="center" fixed :width="150">
+    <wd-table-column prop="id" label="操作" align="center" fixed :width="110">
       <template #value="{ row: item }">
         <view class="table-op-btns">
-          <view class="table-op-btn" @click="navigateToCreate(item)">
-            <wd-icon name="plus" color="var(--wot-theme-color)" size="20px" />
-          </view>
           <view class="table-op-btn" @click="navigateToSave(item)">
             <wd-icon name="edit" color="var(--wot-theme-color)" size="20px" />
           </view>

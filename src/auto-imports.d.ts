@@ -19,12 +19,14 @@ declare global {
   const apiDefinitions: typeof import('./api/apiDefinitions')['default']
   const asyncComputed: typeof import('@vueuse/core')['asyncComputed']
   const autoResetRef: typeof import('@vueuse/core')['autoResetRef']
+  const barcodeTypeName: typeof import('./utils/scanCode')['barcodeTypeName']
   const buildEnowSignHeaders: typeof import('./utils/sign')['buildEnowSignHeaders']
   const buildProductionInspectionItems: typeof import('./utils/mesLotInspectionArray')['buildProductionInspectionItems']
   const canAuditMesLotDayLineJson: typeof import('./utils/mesLotDayLineJson')['canAuditMesLotDayLineJson']
   const canCancelSubmitMesLotDayLineJson: typeof import('./utils/mesLotDayLineJson')['canCancelSubmitMesLotDayLineJson']
   const canEditMesLotDayLineJson: typeof import('./utils/mesLotDayLineJson')['canEditMesLotDayLineJson']
   const canSubmitMesLotDayLineJson: typeof import('./utils/mesLotDayLineJson')['canSubmitMesLotDayLineJson']
+  const cancelPendingScan: typeof import('./utils/scanCode')['cancelPendingScan']
   const checkAppUpdate: typeof import('./utils/appUpdate')['checkAppUpdate']
   const chooseLocalFiles: typeof import('./utils/chooseLocalFile')['chooseLocalFiles']
   const clearDictData: typeof import('./utils/tools')['clearDictData']
@@ -76,6 +78,7 @@ declare global {
   const fetchPadAppVersion: typeof import('./api/padAppVersion')['fetchPadAppVersion']
   const filterParams: typeof import('./utils/tools')['filterParams']
   const findTreeNodeLabel: typeof import('./utils/tree')['findTreeNodeLabel']
+  const finishPendingScan: typeof import('./utils/scanCode')['finishPendingScan']
   const fixedNumber: typeof import('./utils/number')['fixedNumber']
   const flattenTreeSelectOptions: typeof import('./utils/tree')['flattenTreeSelectOptions']
   const forceHideLoading: typeof import('./utils/request')['forceHideLoading']
@@ -193,6 +196,7 @@ declare global {
   const parseMesLotDayLineJson: typeof import('./utils/mesLotDayLineJson')['parseMesLotDayLineJson']
   const parseProductionInspectionItemArray: typeof import('./utils/mesLotInspectionArray')['parseProductionInspectionItemArray']
   const pausableWatch: typeof import('@vueuse/core')['pausableWatch']
+  const peekPendingScanType: typeof import('./utils/scanCode')['peekPendingScanType']
   const persistPlugin: typeof import('./store/persist')['persistPlugin']
   const previewImg: typeof import('./utils/tools')['previewImg']
   const previewUserFaces: typeof import('./api/face')['previewUserFaces']
@@ -227,6 +231,7 @@ declare global {
   const resolveUnref: typeof import('@vueuse/core')['resolveUnref']
   const resolveUpdateMode: typeof import('./utils/appUpdate')['resolveUpdateMode']
   const saveRememberedLogin: typeof import('./utils/rememberLogin')['saveRememberedLogin']
+  const scanCode: typeof import('./utils/scanCode')['scanCode']
   const secondToMinute: typeof import('./utils/tools')['secondToMinute']
   const serializeQueryParams: typeof import('./utils/sign')['serializeQueryParams']
   const setActivePinia: typeof import('pinia')['setActivePinia']
@@ -247,6 +252,7 @@ declare global {
   const toDatePickerValue: typeof import('./utils/tools')['toDatePickerValue']
   const toFaceDataUrl: typeof import('./api/face')['toFaceDataUrl']
   const toPercent: typeof import('./utils/number')['toPercent']
+  const toPlusBarcodeFilters: typeof import('./utils/scanCode')['toPlusBarcodeFilters']
   const toRaw: typeof import('vue')['toRaw']
   const toReactive: typeof import('@vueuse/core')['toReactive']
   const toRef: typeof import('vue')['toRef']
@@ -489,12 +495,14 @@ declare module 'vue' {
     readonly apiDefinitions: UnwrapRef<typeof import('./api/apiDefinitions')['default']>
     readonly asyncComputed: UnwrapRef<typeof import('@vueuse/core')['asyncComputed']>
     readonly autoResetRef: UnwrapRef<typeof import('@vueuse/core')['autoResetRef']>
+    readonly barcodeTypeName: UnwrapRef<typeof import('./utils/scanCode')['barcodeTypeName']>
     readonly buildEnowSignHeaders: UnwrapRef<typeof import('./utils/sign')['buildEnowSignHeaders']>
     readonly buildProductionInspectionItems: UnwrapRef<typeof import('./utils/mesLotInspectionArray')['buildProductionInspectionItems']>
     readonly canAuditMesLotDayLineJson: UnwrapRef<typeof import('./utils/mesLotDayLineJson')['canAuditMesLotDayLineJson']>
     readonly canCancelSubmitMesLotDayLineJson: UnwrapRef<typeof import('./utils/mesLotDayLineJson')['canCancelSubmitMesLotDayLineJson']>
     readonly canEditMesLotDayLineJson: UnwrapRef<typeof import('./utils/mesLotDayLineJson')['canEditMesLotDayLineJson']>
     readonly canSubmitMesLotDayLineJson: UnwrapRef<typeof import('./utils/mesLotDayLineJson')['canSubmitMesLotDayLineJson']>
+    readonly cancelPendingScan: UnwrapRef<typeof import('./utils/scanCode')['cancelPendingScan']>
     readonly checkAppUpdate: UnwrapRef<typeof import('./utils/appUpdate')['checkAppUpdate']>
     readonly chooseLocalFiles: UnwrapRef<typeof import('./utils/chooseLocalFile')['chooseLocalFiles']>
     readonly clearDictData: UnwrapRef<typeof import('./utils/tools')['clearDictData']>
@@ -546,6 +554,7 @@ declare module 'vue' {
     readonly fetchPadAppVersion: UnwrapRef<typeof import('./api/padAppVersion')['fetchPadAppVersion']>
     readonly filterParams: UnwrapRef<typeof import('./utils/tools')['filterParams']>
     readonly findTreeNodeLabel: UnwrapRef<typeof import('./utils/tree')['findTreeNodeLabel']>
+    readonly finishPendingScan: UnwrapRef<typeof import('./utils/scanCode')['finishPendingScan']>
     readonly fixedNumber: UnwrapRef<typeof import('./utils/number')['fixedNumber']>
     readonly flattenTreeSelectOptions: UnwrapRef<typeof import('./utils/tree')['flattenTreeSelectOptions']>
     readonly forceHideLoading: UnwrapRef<typeof import('./utils/request')['forceHideLoading']>
@@ -663,6 +672,7 @@ declare module 'vue' {
     readonly parseMesLotDayLineJson: UnwrapRef<typeof import('./utils/mesLotDayLineJson')['parseMesLotDayLineJson']>
     readonly parseProductionInspectionItemArray: UnwrapRef<typeof import('./utils/mesLotInspectionArray')['parseProductionInspectionItemArray']>
     readonly pausableWatch: UnwrapRef<typeof import('@vueuse/core')['pausableWatch']>
+    readonly peekPendingScanType: UnwrapRef<typeof import('./utils/scanCode')['peekPendingScanType']>
     readonly persistPlugin: UnwrapRef<typeof import('./store/persist')['persistPlugin']>
     readonly previewImg: UnwrapRef<typeof import('./utils/tools')['previewImg']>
     readonly previewUserFaces: UnwrapRef<typeof import('./api/face')['previewUserFaces']>
@@ -697,6 +707,7 @@ declare module 'vue' {
     readonly resolveUnref: UnwrapRef<typeof import('@vueuse/core')['resolveUnref']>
     readonly resolveUpdateMode: UnwrapRef<typeof import('./utils/appUpdate')['resolveUpdateMode']>
     readonly saveRememberedLogin: UnwrapRef<typeof import('./utils/rememberLogin')['saveRememberedLogin']>
+    readonly scanCode: UnwrapRef<typeof import('./utils/scanCode')['scanCode']>
     readonly secondToMinute: UnwrapRef<typeof import('./utils/tools')['secondToMinute']>
     readonly serializeQueryParams: UnwrapRef<typeof import('./utils/sign')['serializeQueryParams']>
     readonly setActivePinia: UnwrapRef<typeof import('pinia')['setActivePinia']>
@@ -717,6 +728,7 @@ declare module 'vue' {
     readonly toDatePickerValue: UnwrapRef<typeof import('./utils/tools')['toDatePickerValue']>
     readonly toFaceDataUrl: UnwrapRef<typeof import('./api/face')['toFaceDataUrl']>
     readonly toPercent: UnwrapRef<typeof import('./utils/number')['toPercent']>
+    readonly toPlusBarcodeFilters: UnwrapRef<typeof import('./utils/scanCode')['toPlusBarcodeFilters']>
     readonly toRaw: UnwrapRef<typeof import('vue')['toRaw']>
     readonly toReactive: UnwrapRef<typeof import('@vueuse/core')['toReactive']>
     readonly toRef: UnwrapRef<typeof import('vue')['toRef']>

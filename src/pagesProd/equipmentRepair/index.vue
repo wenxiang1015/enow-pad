@@ -8,6 +8,7 @@ import dayjs from 'dayjs'
 import { useGlobalToast } from '@/composables/useGlobalToast'
 import { useIsLandscape } from '@/composables/useIsLandscape'
 import http from '@/utils/request'
+import { scanCode } from '@/utils/scanCode'
 
 definePage({
   name: 'equipmentRepairIndex',
@@ -171,7 +172,7 @@ const confirmException = async () => {
 
 const scanCreate = async () => {
   try {
-    const res = await uni.scanCode({
+    const res = await scanCode({
       scanType: ['qrCode', 'barCode'],
     })
     const rawCode = String(res?.result || '').trim()

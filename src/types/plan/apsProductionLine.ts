@@ -1,4 +1,4 @@
-/** APS ²úÏß aps_production_line */
+/** APS äº§çº¿ aps_production_line */
 export interface ApsProductionLine {
   id?: number
   lineNo?: string

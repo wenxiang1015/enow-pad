@@ -7,6 +7,7 @@ import dayjs from 'dayjs'
 import { useGlobalToast } from '@/composables/useGlobalToast'
 import { useAuthStore } from '@/store/authStore'
 import http from '@/utils/request'
+import { scanCode } from '@/utils/scanCode'
 
 const toast = useGlobalToast()
 const authStore = useAuthStore()
@@ -161,7 +162,7 @@ const init = async (id: number) => {
 }
 const scanAndCheck = async () => {
   try {
-    const res = await uni.scanCode({
+    const res = await scanCode({
       scanType: ['qrCode', 'barCode'],
     })
 

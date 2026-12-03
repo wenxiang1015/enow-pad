@@ -18,6 +18,7 @@ import {
 } from '@/types/production/mesDayLineUser'
 import { resolvePageQueryId } from '@/utils/pageContext'
 import http from '@/utils/request'
+import { scanCode } from '@/utils/scanCode'
 import { formatDateParam, getOptionsLabel, inferWorkShiftFromNow, toDatePickerValue } from '@/utils/tools'
 
 definePage({
@@ -552,7 +553,7 @@ const scanFormalCode = async (groupIndex: number) => {
   if (groupIndex >= 0)
     activeGroupIndex.value = groupIndex
   try {
-    const res = await uni.scanCode({
+    const res = await scanCode({
       scanType: ['qrCode', 'barCode'],
     })
     const userCode = String(res?.result || '').trim()
@@ -596,7 +597,7 @@ const scanLaborBadge = async (groupIndex: number) => {
     return
   }
   try {
-    const res = await uni.scanCode({
+    const res = await scanCode({
       scanType: ['qrCode', 'barCode'],
     })
     const scan = String(res?.result || '').trim()

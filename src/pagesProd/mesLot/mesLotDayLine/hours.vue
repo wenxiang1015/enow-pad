@@ -13,6 +13,7 @@ import { divide } from '@/utils/number'
 import { resolveDayLineId } from '@/utils/mesLotDayLineContext'
 import { resolvePageQueryParam } from '@/utils/pageContext'
 import http from '@/utils/request'
+import { scanCode } from '@/utils/scanCode'
 
 definePage({
   name: 'mesLotDayLineHours',
@@ -351,7 +352,7 @@ const scanLaborBadge = async () => {
     return
   }
   try {
-    const res = await uni.scanCode({
+    const res = await scanCode({
       scanType: ['qrCode', 'barCode'],
     })
     const scan = String(res?.result || '').trim()

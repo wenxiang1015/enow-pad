@@ -9,6 +9,7 @@ import { useIsLandscape } from '@/composables/useIsLandscape'
 import { ensureBluetoothScanReady } from '@/utils/bluetoothScan'
 import { parseStabilityScanPayload } from '@/utils/rd/stabilityRecord'
 import http, { forceHideLoading } from '@/utils/request'
+import { scanCode } from '@/utils/scanCode'
 import { formatDateParam, navTo } from '@/utils/tools'
 
 definePage({
@@ -303,14 +304,10 @@ const handleScan = async () => {
   try {
     // 稳定性标签是二维码（内容 {"id":xxx} 或纯数字 id）。
     // 勿开 barCode：EAN 等条码极易误识别短数字，导致未对准就跳转。
-    const raw = await new Promise<string>((resolve, reject) => {
-      uni.scanCode({
-        onlyFromCamera: true,
-        scanType: ['qrCode'],
-        success: (res) => resolve(String(res?.result || '').trim()),
-        fail: reject,
-      })
+    const res = await scanCode({
+      scanType: ['qrCode'],
     })
+    const raw = String(res?.result || '').trim()
     if (!raw) {
       toast.error('未识别到二维码内容')
       return

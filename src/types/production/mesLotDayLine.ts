@@ -39,7 +39,11 @@ export interface MesLotDayLine {
   wipTime?: string
   /** 品号（列表 SQL 别名 itemCode） */
   itemCode?: string
+  itemName?: string
   productNo?: string
+  netContent?: number | string
+  sampleNums?: number | string
+  defectiveNums?: number | string
   customerNo?: string
   processNo?: string
   opNo?: string

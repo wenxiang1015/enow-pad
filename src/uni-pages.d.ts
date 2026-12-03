@@ -9,6 +9,7 @@ type _LocationUrl =
   "/pages/about/face" |
   "/pages/about/index" |
   "/pages/about/signature" |
+  "/pages/common/barcodeScan" |
   "/pages/common/bluetooth" |
   "/pagesProd/index" |
   "/pagesProd/dayLineUser/hours" |

@@ -6,6 +6,7 @@ import type { MesLot } from '@/types/production/mesLot'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
 import { useGlobalToast } from '@/composables/useGlobalToast'
 import http from '@/utils/request'
+import { scanCode } from '@/utils/scanCode'
 
 definePage({
   name: 'mesLotEquipment',
@@ -24,17 +25,33 @@ const inspectionItems = reactive<EquipmentItem[]>([])
 const equipmentList = reactive<any[]>([])
 const currentRow = ref<EquipmentInspectionRow>({})
 const showEquipmentPicker = ref(false)
+/** 平板批次详情的 type 固定为 null，按品号区分：5 / 95 开头为配制设备 */
+const useMakeUpEquipment = ref(false)
+
+const unwrapList = <T>(res: T[] | ApiResult<T[]> | undefined | null): T[] => {
+  if (Array.isArray(res))
+    return res
+  return Array.isArray(res?.data) ? res.data : []
+}
+
+const isMakeUpProduct = (productNo?: string, type?: string) => {
+  if (type === 'makeUp')
+    return true
+  if (type === 'production')
+    return false
+  const code = String(productNo ?? '').trim()
+  return code.startsWith('5') || code.startsWith('95')
+}
 
 const equipmentPickerOptions = computed<Options[]>(() => {
-  const isProduction = mesLot.type === 'production'
   return equipmentList.map((item) => {
-    const code = isProduction ? item.assetCode : item.equipmentNo
-    const name = isProduction ? item.name : item.equipmentName
+    const code = useMakeUpEquipment.value ? item.equipmentNo : item.assetCode
+    const name = useMakeUpEquipment.value ? item.equipmentName : item.name
     return {
       value: code,
       label: `${code}(${name})`,
     }
-  })
+  }).filter(item => item.value)
 })
 
 const cloneInspectionItems = (selected = false) => inspectionItems.map(item => ({
@@ -51,7 +68,7 @@ const selectEquipment = (row: EquipmentInspectionRow, code: string) => {
   }
 
   const found = equipmentList.find((item) => {
-    const itemCode = mesLot.type === 'production' ? item.assetCode : item.equipmentNo
+    const itemCode = useMakeUpEquipment.value ? item.equipmentNo : item.assetCode
     return itemCode === equipmentNo
   })
   if (!found) {
@@ -59,7 +76,7 @@ const selectEquipment = (row: EquipmentInspectionRow, code: string) => {
     return false
   }
 
-  row.equipmentName = mesLot.type === 'production' ? found.name : found.equipmentName
+  row.equipmentName = useMakeUpEquipment.value ? found.equipmentName : found.name
   row.itemList = cloneInspectionItems(true)
   return true
 }
@@ -91,42 +108,30 @@ const init = async (id: number, lineNo?: string) => {
   try {
     currentLineNo.value = lineNo ?? ''
     if (inspectionItems.length === 0) {
-      const list: any[] = await http.get('/production/equipmentItem/all')
-      if (list?.length) {
-        inspectionItems.length = 0
-        inspectionItems.push(...list.map(i => ({
-          itemId: i.id,
-          label: i.label,
-          inspectionFlag: '0',
-        })))
-      }
+      const list = unwrapList(await http.get<any[] | ApiResult<any[]>>('/production/equipmentItem/all'))
+      inspectionItems.splice(0, inspectionItems.length, ...list.map(i => ({
+        itemId: i.id,
+        label: i.label,
+        inspectionFlag: '0',
+      })))
     }
 
     const res: ApiResult<MesLot> = await http.get(`/production/mesLot/${id}`)
     if (res.code === 200 && res.data) {
       const data = res.data
       Object.assign(mesLot, data)
+      useMakeUpEquipment.value = isMakeUpProduct(data.productNo, data.type)
 
-      if (data.type === 'production') {
-        const list: any[] = await http.get('/production/equipment/allBase')
-        if (list?.length) {
-          equipmentList.length = 0
-          equipmentList.push(...list)
-        }
-      }
-      if (data.type === 'makeUp') {
-        const list: any[] = await http.get('/sop/makeEquipment/all')
-        if (list?.length) {
-          equipmentList.length = 0
-          equipmentList.push(...list)
-        }
-      }
+      const equipmentRes = await http.get<any[] | ApiResult<any[]>>(
+        useMakeUpEquipment.value ? '/sop/makeEquipment/all' : '/production/equipment/allBase',
+      )
+      equipmentList.splice(0, equipmentList.length, ...unwrapList(equipmentRes))
 
-      const list: any[] = await http.get('/production/equipmentInspection/all', { lotNo: data.lotNo })
-      if (list?.length) {
-        equipmentArray.length = 0
-        equipmentArray.push(...list)
-      }
+      const saved = unwrapList(await http.get<EquipmentInspectionRow[] | ApiResult<EquipmentInspectionRow[]>>(
+        '/production/equipmentInspection/all',
+        { lotNo: data.lotNo },
+      ))
+      equipmentArray.splice(0, equipmentArray.length, ...saved)
     }
   }
   finally {
@@ -174,7 +179,7 @@ const addItem = () => {
 
 const scanAddItem = async () => {
   try {
-    const res = await uni.scanCode({
+    const res = await scanCode({
       scanType: ['qrCode', 'barCode'],
     })
 

@@ -12,6 +12,7 @@ import { useGlobalToast } from '@/composables/useGlobalToast'
 import { resolveDayLineId } from '@/utils/mesLotDayLineContext'
 import { resolvePageQueryParam } from '@/utils/pageContext'
 import http from '@/utils/request'
+import { scanCode } from '@/utils/scanCode'
 import {
   flattenTreeSelectOptions,
   isTransferLabel,
@@ -556,19 +557,19 @@ const applyScanUp = (raw: string) => {
   showUpPopup.value = true
 }
 
-const scanMaterialUp = () => {
-  uni.scanCode({
-    scanType: ['barCode', 'qrCode'],
-    success: (res) => {
-      applyScanUp(String(res?.result || ''))
-    },
-    fail: (err) => {
-      const msg = String((err as { errMsg?: string })?.errMsg || '')
-      if (msg.includes('cancel'))
-        return
-      toast.error('扫码失败')
-    },
-  })
+const scanMaterialUp = async () => {
+  try {
+    const res = await scanCode({
+      scanType: ['barCode', 'qrCode'],
+    })
+    applyScanUp(String(res?.result || ''))
+  }
+  catch (err) {
+    const msg = String((err as { errMsg?: string })?.errMsg || '')
+    if (msg.includes('cancel'))
+      return
+    toast.error('扫码失败')
+  }
 }
 
 const openBatchUpPopup = () => {

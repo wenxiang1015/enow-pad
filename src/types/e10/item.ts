@@ -1,4 +1,4 @@
-/** E10 ÎïÁÏ£¨/e10/item£© */
+/** E10 ç‰©æ–™ï¼ˆ/e10/itemï¼‰ */
 export interface E10Item {
   itemCode?: string
   itemName?: string

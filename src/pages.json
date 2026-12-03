@@ -57,6 +57,20 @@
         "navigationBarTitleText": "蓝牙打印机"
       }
     },
+    {
+      "path": "pages/common/barcodeScan",
+      "type": "page",
+      "name": "barcodeScan",
+      "style": {
+        "navigationStyle": "custom",
+        "backgroundColor": "#000000",
+        "disableScroll": true,
+        "app-plus": {
+          "bounce": "none",
+          "scrollIndicator": "none"
+        }
+      }
+    },
     // #ifdef APP || H5
     {
       "path": "pages/about/face",

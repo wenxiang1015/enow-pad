@@ -1,21 +1,21 @@
-/** ÏÂÁÏ t_mes_material_down */
+/** ä¸‹æ–™ t_mes_material_down */
 export interface MesMaterialDown {
   id?: number
-  /** e10·¢ÁÏÖ÷¼ü£¨±í×Ö¶Î materila_id£© */
+  /** e10å‘æ–™ä¸»é”®ï¼ˆè¡¨å­—æ®µ materila_idï¼‰ */
   materialId?: number
-  /** Éú²úÅú */
+  /** ç”Ÿäº§æ‰¹ */
   lotNo?: string
-  /** Æ·ºÅ£¨¹ØÁªÕ¹Ê¾£© */
+  /** å“å·ï¼ˆå…³è”å±•ç¤ºï¼‰ */
   itemCode?: string
-  /** ÅúºÅ£¨¹ØÁªÕ¹Ê¾£© */
+  /** æ‰¹å·ï¼ˆå…³è”å±•ç¤ºï¼‰ */
   lotCode?: string
-  /** ÏÂÁÏÁ¿ */
+  /** ä¸‹æ–™é‡ */
   nums?: number | string
-  /** Ô­ÒòÀàĞÍ */
+  /** åŸå› ç±»å‹ */
   typeId?: number
-  /** Ô­ÒòÀàĞÍÃû³Æ */
+  /** åŸå› ç±»å‹åç§° */
   typeName?: string
-  /** ¹¤µ¥(ÏÂÁÏ×ª) */
+  /** å·¥å•(ä¸‹æ–™è½¬) */
   scheduleCode?: string
   createBy?: string
   createTime?: string
